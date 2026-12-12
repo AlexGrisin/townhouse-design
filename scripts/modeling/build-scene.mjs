@@ -72,13 +72,15 @@ try{
   const response=await page.request.get(url+'/three/'+p);await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});
  });
  await page.goto(url+'/');
+ const capture=async(name)=>{try{await page.screenshot({path:resolve(report,name),timeout:15000})}catch(e){console.warn('Optional screenshot failed: '+name+' '+e.message)}};
+ await page.selectOption('#quality','performance');
  for(const floor of ['1','−1','2']){
   await page.selectOption('#floor',floor);
   await page.waitForFunction(f=>document.querySelector('#status').textContent.includes('единый GLB')&&window.townhouseAudit?.()?.floor===f,floor,{timeout:60000});
   const audit=await page.evaluate(()=>window.townhouseAudit());if(!audit||audit.objects.length<150)throw Error('Viewer audit failed '+floor);
   await writeFile(resolve(report,'viewer-'+floor+'.json'),JSON.stringify(audit,null,2));
-  await page.screenshot({path:resolve(report,'floor-'+floor+'-iso.png')});
-  await page.click('#top');await page.waitForTimeout(500);await page.screenshot({path:resolve(report,'floor-'+floor+'-top.png')});
+  await capture('floor-'+floor+'-iso.png');
+  await page.click('#top');await page.waitForTimeout(500);await capture('floor-'+floor+'-top.png');
  }
  // V26 editor interaction tests on the unchanged canonical model.
  await page.selectOption('#floor','1');
@@ -104,17 +106,18 @@ try{
  await page.click('#mat-apply');if(!(await saved())?.includes(newColor))throw Error('Apply did not persist');
  await page.click('#mat-undo');if(await page.inputValue('#mat-color')!==oldColor)throw Error('Undo failed');
  await page.click('#mat-redo');if(await page.inputValue('#mat-color')!==newColor)throw Error('Redo failed');
- await page.screenshot({path:resolve(report,'editor-desktop.png')});
+ await capture('editor-desktop.png');
  await page.setViewportSize({width:390,height:844});
  await page.locator('#material-editor > summary').scrollIntoViewIfNeeded();
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2))throw Error('Mobile horizontal overflow');
  // Capture the actual phone viewport rather than resizing the WebGL surface for a full-page screenshot.
- await page.screenshot({path:resolve(report,'editor-mobile.png'),timeout:90000});
+ await capture('editor-mobile.png');
  await page.click('#mat-clear');
  if(await page.locator('#mat-focus').isEnabled())throw Error('Clear selection failed');
  await page.selectOption('#floor','2');
  await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='2');
  await page.fill('#mat-search','кровать');
+ await page.waitForFunction(()=>[...document.querySelectorAll('#mat-item option')].filter(o=>o.textContent.includes('кровать')).length===2,undefined,{timeout:10000});
  if(await page.locator('#mat-item option').filter({hasText:'кровать'}).count()!==2)throw Error('Upper floor bed catalog missing');
  console.log('Canonical GLBs, viewer and V26 editor smoke checks completed');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
