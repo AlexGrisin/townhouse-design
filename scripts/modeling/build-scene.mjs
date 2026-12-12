@@ -80,5 +80,41 @@ try{
   await page.screenshot({path:resolve(report,'floor-'+floor+'-iso.png')});
   await page.click('#top');await page.waitForTimeout(500);await page.screenshot({path:resolve(report,'floor-'+floor+'-top.png')});
  }
- console.log('Canonical GLBs and viewer smoke checks completed');
+ // V26 editor interaction tests on the unchanged canonical model.
+ await page.selectOption('#floor','1');
+ await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='1'&&document.querySelector('#status').textContent.includes('единый GLB'));
+ await page.locator('#material-editor > summary').click();
+ await page.selectOption('#mat-room','Кухня');
+ await page.fill('#mat-search','остров');
+ const island=page.locator('#mat-item option').filter({hasText:'Кухонный остров'});
+ if(await island.count()!==1)throw Error('Expected one logical island in catalog');
+ await page.selectOption('#mat-item',await island.getAttribute('value'));
+ if(await page.locator('#mat-object option').count()<2)throw Error('Island not grouped');
+ await page.click('#mat-focus');
+ await page.selectOption('#mat-scope','object');
+ const oldColor=await page.inputValue('#mat-color');
+ const newColor=oldColor==='#79816e'?'#74543a':'#79816e';
+ const saved=()=>page.evaluate(()=>localStorage.getItem('townhouse-materials-v1'));
+ const initial=await saved();
+ await page.locator('#mat-color').evaluate((o,v)=>{o.value=v;o.dispatchEvent(new Event('input',{bubbles:true}))},newColor);
+ if(await saved()!==initial)throw Error('Preview persisted without Apply');
+ await page.click('#mat-cancel');
+ if(await page.inputValue('#mat-color')!==oldColor)throw Error('Cancel did not restore original');
+ await page.locator('#mat-color').evaluate((o,v)=>{o.value=v;o.dispatchEvent(new Event('input',{bubbles:true}))},newColor);
+ await page.click('#mat-apply');if(!(await saved())?.includes(newColor))throw Error('Apply did not persist');
+ await page.click('#mat-undo');if(await page.inputValue('#mat-color')!==oldColor)throw Error('Undo failed');
+ await page.click('#mat-redo');if(await page.inputValue('#mat-color')!==newColor)throw Error('Redo failed');
+ await page.screenshot({path:resolve(report,'editor-desktop.png')});
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#material-editor > summary').scrollIntoViewIfNeeded();
+ if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2))throw Error('Mobile horizontal overflow');
+ // Capture the actual phone viewport rather than resizing the WebGL surface for a full-page screenshot.
+ await page.screenshot({path:resolve(report,'editor-mobile.png'),timeout:90000});
+ await page.click('#mat-clear');
+ if(await page.locator('#mat-focus').isEnabled())throw Error('Clear selection failed');
+ await page.selectOption('#floor','2');
+ await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='2');
+ await page.fill('#mat-search','кровать');
+ if(await page.locator('#mat-item option').filter({hasText:'кровать'}).count()!==2)throw Error('Upper floor bed catalog missing');
+ console.log('Canonical GLBs, viewer and V26 editor smoke checks completed');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
