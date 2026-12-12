@@ -43,6 +43,7 @@ try{
    await page.waitForFunction(f=>{const s=window.townhouseLoadState?.();return s?.floor===f&&(s.phase==='ready'||s.phase==='error')},floor,{timeout,polling:150});
    const state=await page.evaluate(()=>window.townhouseLoadState());
    if(state.phase!=='ready'||state.loadedFloor!==floor||!state.canonical||state.contextLost)throw Error('Floor not ready: '+JSON.stringify(state));
+   if(!['detachMs','fetchMs','parseMs','materialsMs','editorMs','sceneMs','queueMs','firstFrameMs'].every(k=>Number.isFinite(state.timings?.[k])&&state.timings[k]>=0))throw Error('Missing phase measurements '+JSON.stringify(state));
    console.log('Floor ready',floor,Date.now()-started+'ms',JSON.stringify(state));
    return state;
   }catch(e){const diagnostic=await page.evaluate(()=>({load:window.townhouseLoadState?.(),status:document.querySelector('#status')?.textContent,requested:document.querySelector('#floor')?.value,quality:document.querySelector('#quality')?.value}));throw Error('Floor '+floor+' failed: '+JSON.stringify(diagnostic),{cause:e})}
@@ -75,8 +76,11 @@ try{
  const newColor=oldColor==='#79816e'?'#74543a':'#79816e';
  const saved=()=>page.evaluate(()=>localStorage.getItem('townhouse-materials-v1'));
  const initial=await saved();
+ const perfBeforePreview=await page.evaluate(()=>window.townhousePerformance().editor);
  await page.locator('#mat-color').evaluate((o,v)=>{o.value=v;o.dispatchEvent(new Event('input',{bubbles:true}))},newColor);
  if(await saved()!==initial)throw Error('Preview persisted without Apply');
+ const perfAfterPreview=await page.evaluate(()=>window.townhousePerformance().editor);
+ if(perfAfterPreview.writes-perfBeforePreview.writes!==1||perfAfterPreview.shaderChanges!==perfBeforePreview.shaderChanges)throw Error('Color preview must update only selected slot without shader recompilation: '+JSON.stringify({perfBeforePreview,perfAfterPreview}));
  await page.click('#mat-cancel');
  if(await page.inputValue('#mat-color')!==oldColor)throw Error('Cancel did not restore original');
  await page.locator('#mat-color').evaluate((o,v)=>{o.value=v;o.dispatchEvent(new Event('input',{bubbles:true}))},newColor);
@@ -223,5 +227,12 @@ try{
  await capture('lighting-mobile.png');
  await setScenario('day');
  await page.locator('#lighting-panel > summary').click();
+ const perf=await page.evaluate(()=>window.townhousePerformance());
+ if(perf.cacheBytes>perf.cacheLimit||perf.cacheEntries>3||!perf.loads.some(l=>l.cacheHit))throw Error('Binary cache not bounded or reused: '+JSON.stringify(perf));
+ if(perf.viewport.pixels>900001)throw Error('Performance render pixel budget exceeded');
+ const sorted=perf.loads.map(l=>l.elapsedMs).sort((a,b)=>a-b),pct=p=>sorted[Math.max(0,Math.ceil(sorted.length*p)-1)];
+ const summary={count:sorted.length,p50Ms:pct(.5),p95Ms:pct(.95),maxMs:sorted.at(-1),cacheHits:perf.loads.filter(l=>l.cacheHit).length};
+ await writeFile(resolve(report,'performance-v33.1.json'),JSON.stringify({...perf,summary},null,2));
+ console.log('V33.1 performance summary',JSON.stringify(summary));
  console.log('Canonical GLBs, editor, five themes, 25 PBR packs and V33 room lighting validated');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
