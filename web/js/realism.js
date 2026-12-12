@@ -9,10 +9,12 @@ export async function createRealism(THREE,renderer,scene) {
  const results=await Promise.all([Promise.all(kinds.map(loadPack)),hdr()]);
  function get(kind,repeat=1){const k=kind+':'+repeat;if(scaled.has(k))return scaled.get(k);const pack=packs.get(kind)||packs.get(materialFamily(kind));if(!pack)return null;const maps=pack.map(t=>{const n=t.clone();n.repeat.set(repeat,repeat);n.needsUpdate=true;return n});scaled.set(k,maps);return maps}
  function classify(o,m){const n=(m.name||'').toLowerCase(), object=(o.name||'').toLowerCase();if(/glass|window|mirror|metal|chrome|water|light|emissive/.test(n))return null;if(/oak|wood|walnut|timber|parquet/.test(n))return /floor|parquet/.test(object+' '+n)?'floor':'wood';if(/linen|fabric|olive|upholster|velvet/.test(n))return 'fabric';if(/tile|ceramic/.test(n))return 'tile';if(/stone|marble|travertine/.test(n))return 'stone';if(/plaster/.test(n))return 'plaster';return null}
- function apply(root){root.updateMatrixWorld(true);root.traverse(o=>{if(!o.isMesh||!o.geometry?.attributes?.uv)return;
+ function apply(root){root.updateMatrixWorld(true);root.traverse(o=>{if(!o.isMesh)return;
+ o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();
+ if(!o.geometry?.attributes?.uv)return;
  // Project horizontal floor slabs in metre-based X/Z coordinates instead of stretching UV over the whole room.
  if(/^(B1|F1|F2)_slab_/.test(o.name)){o.geometry=o.geometry.clone();const p=o.geometry.attributes.position,uv=o.geometry.attributes.uv,v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);uv.setXY(i,v.x,v.z)}uv.needsUpdate=true}
- o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();for(const m of [].concat(o.material)){if(!m.isMeshStandardMaterial||m.transparent)continue;const kind=classify(o,m), maps=get(kind,kind==='floor'?3:kind==='fabric'?4:2);if(!maps)continue;[m.map,m.normalMap,m.roughnessMap]=maps;m.normalScale.setScalar(kind==='plaster'?.22:.55);m.roughness=1;m.needsUpdate=true}})}
+ for(const m of [].concat(o.material)){if(!m.isMeshStandardMaterial||m.transparent)continue;const kind=classify(o,m), maps=get(kind,kind==='floor'?3:kind==='fabric'?4:2);if(!maps)continue;[m.map,m.normalMap,m.roughnessMap]=maps;m.normalScale.setScalar(kind==='plaster'?.22:.55);m.roughness=1;m.needsUpdate=true}})}
  function owns(t){return [...scaled.values()].some(a=>a.includes(t))||[...packs.values()].some(a=>a.includes(t))}
  return {apply,get,owns,loaded:packs.size,total:kinds.length,hdr:results[1]};
 }
