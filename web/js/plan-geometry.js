@@ -1,0 +1,77 @@
+// V21/V23: plan footprint corrections. Coordinates in metres, Y up.
+// Measured plan pages 1–2; vertical stair levels and door finishes are provisional.
+export function correctPlanGeometry(THREE,root,floor){
+ const mat=(name,color)=>new THREE.MeshStandardMaterial({name,color,roughness:.65});
+ const oak=mat('Plan oak',0x96785a), wood=mat('Plan cabinet',0xc3b69f), door=mat('Plan door',0xc9c0ad);
+ const mirror=new THREE.MeshPhysicalMaterial({name:'Mirror approximation',color:0xc5d1d5,metalness:1,roughness:.045});
+ const glass=new THREE.MeshPhysicalMaterial({name:'Display glass',color:0xdce9e8,transparent:true,opacity:.24,roughness:.12,metalness:.05,depthWrite:false});
+ function meshes(re){const a=[];root.traverse(o=>{if(o.isMesh&&re.test(o.name))a.push(o)});return a}
+ function bounds(a){root.updateMatrixWorld(true);const b=new THREE.Box3();for(const o of a)b.union(new THREE.Box3().setFromObject(o));return b}
+ function box(n,x0,x1,y0,y1,z0,z1,m){if(Math.min(x1-x0,y1-y0,z1-z0)<=0)throw Error('Invalid box '+n);const o=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0),m);o.name=n;o.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);root.add(o);return o}
+ function tread(n,poly,h,m){const s=new THREE.Shape();poly.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false});g.rotateX(-Math.PI/2);const o=new THREE.Mesh(g,m);o.name=n;root.add(o)}
+ const rect=(x0,x1,z0,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+ if(floor==='−1'){
+  // Plan shows 1300 mm lower flight and a 1220 mm turn. Only the drawn portion
+  // is modeled; full rise / continuation cannot be derived from these sheets.
+  const old=meshes(/^B1_(stair|winder)_\d+$/);
+  if(old.length!==10)throw Error('Unexpected basement stair count '+old.length);
+  const m=old[0].material;old.forEach(o=>o.removeFromParent());
+  const x=.3096,z=.2838,turn=1.0114,run=1.878;
+  for(let i=0;i<6;i++){const far=z+turn+run-i*run/6;tread('V21 B1 stair '+(i+1),rect(x,x+1.30,far-run/6,far),.2*(i+1),m)}
+  const p=[x+1.22,z+turn];
+  const edge=[[x,z+turn],[x,z+.65*turn],[x+.50,z],[x+1.22,z]];
+  const wedges=[[p,edge[0],edge[1]],[p,edge[1],[x,z],edge[2]],[p,edge[2],edge[3]]];
+  wedges.forEach((poly,i)=>tread('V21 B1 winder '+(i+7),poly,.2*(i+7),m));
+  // The missing upper run remains an explicit audit issue.
+  for(const o of meshes(/^B1_cabinet_(50|top_51)_detail\d+$/))o.position.y+=.20;
+ }
+ if(floor==='1'){
+  const old=meshes(/^F1_(stair|winder)_\d+$/);if(old.length!==15)throw Error('Unexpected F1 stair count '+old.length);
+  const m=old[0].material;old.forEach(o=>o.removeFromParent());
+  const x=.3096,z=.2838,L=1.16,C=1.75,R=1.07,D=1.19,rx=x+L+C,join=z+D,far=join+.79;
+  const polys=[];
+  // Red plan arrow travels from right flight through the turn to left flight.
+  for(let i=0;i<3;i++)polys.push(rect(rx,rx+R,far-(i+1)*.79/3,far-i*.79/3));
+  const p=[rx,join],e=[[rx+R,join],[rx+R,z+D/2],[rx+R,z],[rx+R*.42,z],[rx,z]];
+  polys.push([p,e[0],e[1]],[p,e[1],e[2],e[3]],[p,e[3],e[4]]);
+  for(let i=2;i>=0;i--)polys.push(rect(x+L+i*C/3,x+L+(i+1)*C/3,z,join));
+  const q=[x+L,join],a=[[x+L,z],[x+L*.5,z],[x,z],[x,z+D/2],[x,join]];
+  polys.push([q,a[0],a[1]],[q,a[1],a[2],a[3]],[q,a[3],a[4]]);
+  for(let i=0;i<3;i++)polys.push(rect(x,x+L,join+i*.88/3,join+(i+1)*.88/3));
+  polys.forEach((p,i)=>tread('V21 F1 '+(i+1)+(i>=3&&i<=11?' turn':' stair'),p,2.95*(i+1)/15,m));
+ }
+ // Closed leaves only for rectangular, unambiguous openings. Existing headers retained.
+ const pre={'−1':'B1','1':'F1','2':'F2'}[floor];
+ for(const h of meshes(new RegExp('^'+pre+'_door_header_\\d+$'))){
+  const b=bounds([h]),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+  if(Math.min(s.x,s.z)>.20||Math.max(s.x,s.z)<.65||Math.max(s.x,s.z)>1.1)continue;
+  const alongX=s.x>s.z,w=Math.max(s.x,s.z)-.055,H=b.min.y-.025,n='V23 door_leaf '+h.name;
+  if(alongX)box(n,c.x-w/2,c.x+w/2,.012,H,c.z-.021,c.z+.021,door);
+  else box(n,c.x-.021,c.x+.021,.012,H,c.z-w/2,c.z+w/2,door);
+ }
+ // Replace the clearly labelled shelf/display cabinet bodies, keep their measured envelopes.
+ function shelf(id,topId,front,sections,glazed=false){
+  const old=meshes(new RegExp('^'+pre+'_cabinet_('+id+'|top_'+topId+')_detail\\d+$'));
+  if(!old.length)throw Error('Missing cabinet '+id);
+  const b=bounds(old),l=b.min.x,r=b.max.x,t=b.min.z,d=b.max.z,lo=b.min.y,hi=b.max.y;
+  old.forEach(o=>o.removeFromParent());const n='V23 '+(glazed?'display ':'shelf ')+id;
+  const m=old[0].material||wood,k=.024;
+  box(n+' left',l,l+k,lo,hi,t,d,m);box(n+' right',r-k,r,lo,hi,t,d,m);
+  for(let j=0;j<=3;j++){const y=lo+(hi-lo-k)*j/3;box(n+' horizontal '+j,l+k,r-k,y,y+k,t,d,m)}
+  for(let j=1;j<sections;j++){const x=l+(r-l)*j/sections;box(n+' divider '+j,x-k/2,x+k/2,lo+k,hi-k,t,d,m)}
+  const back=front===1?t:d-k;box(n+' back',l+k,r-k,lo+k,hi-k,back,back+k,m);
+  if(glazed){const z=front===1?d:t;box(n+' glass',l+k,r-k,lo+k,hi-k,z-.005,z+.005,glass)}
+ }
+ if(floor==='−1')shelf(87,88,-1,3);
+ if(floor==='1'){
+  shelf(99,100,-1,5);shelf(101,102,-1,2,true);
+  // Hall mirror over suspended unit; mounting height/finish provisional.
+  box('V23 hall mirror',7.6358,8.5058,.95,2.18,6.112,6.124,mirror);
+ }
+ if(floor==='2'){
+  shelf(82,83,1,2);shelf(74,75,1,2,true);
+  box('V23 bedroom mirror',1.9773,3.0773,.85,2.05,1.600,1.612,mirror);
+  box('V23 dressing mirror',4.284,5.284,.90,2.10,4.377,4.389,mirror);
+ }
+ root.updateMatrixWorld(true);
+}
