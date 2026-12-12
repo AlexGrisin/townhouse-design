@@ -28,6 +28,7 @@ try{
  if(!process.argv.includes('--cached-models'))await generateModels(page,url,dest,report);
  await validateCachedModels(dest);
 
+ const manifest=JSON.parse(await readFile(resolve(dest,'manifest.json'),'utf8'));
  // Test the real viewer using the same pinned Three.js modules served locally.
  await page.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**',async route=>{
   const p=new URL(route.request().url()).pathname.split('/three@0.169.0/')[1];
@@ -40,6 +41,8 @@ try{
   await page.selectOption('#floor',floor);
   await page.waitForFunction(f=>document.querySelector('#status').textContent.includes('единый GLB')&&window.townhouseAudit?.()?.floor===f,floor,{timeout:60000});
   const audit=await page.evaluate(()=>window.townhouseAudit());if(!audit||audit.objects.length<150)throw Error('Viewer audit failed '+floor);
+  const file=floor==='−1'?'floor-minus1.glb':'floor-'+floor+'.glb',expected=manifest.floors[file].detailStats;
+  if(audit.detailStats?.rounded!==expected.rounded||audit.detailStats?.seams!==expected.seams)throw Error('Viewer detail metadata mismatch '+floor);
   await writeFile(resolve(report,'viewer-'+floor+'.json'),JSON.stringify(audit,null,2));
   await capture('floor-'+floor+'-iso.png');
   await page.click('#top');if(process.argv.includes('--screenshots'))await page.waitForTimeout(500);await capture('floor-'+floor+'-top.png');
