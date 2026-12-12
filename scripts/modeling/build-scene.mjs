@@ -69,7 +69,7 @@ try{
  // Test the real viewer using the same pinned Three.js modules served locally.
  await page.route('https://cdn.jsdelivr.net/npm/three@0.169.0/**',async route=>{
   const p=new URL(route.request().url()).pathname.split('/three@0.169.0/')[1];
-  const response=await page.request.get(url+'/three/'+p);await route.fulfill({response});
+  const response=await page.request.get(url+'/three/'+p);await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});
  });
  await page.goto(url+'/');
  for(const floor of ['1','−1','2']){
