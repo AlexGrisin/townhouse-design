@@ -2,7 +2,7 @@ import bpy, math, sys, argparse, traceback
 from pathlib import Path
 from mathutils import Vector
 P=Path(__file__).resolve().parent
-p=argparse.ArgumentParser(); p.add_argument('--floor', choices=['-1','1','2','all'],default='all'); p.add_argument('--quality',choices=['preview','final'],default='preview'); p.add_argument('--prepare-only',action='store_true'); p.add_argument('--metal',action='store_true'); p.add_argument('--all',action='store_true',help='Render all cameras even in preview'); a=p.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
+p=argparse.ArgumentParser(); p.add_argument('--floor', choices=['-1','1','2','all'],default='all'); p.add_argument('--quality',choices=['preview','final'],default='preview'); p.add_argument('--prepare-only',action='store_true'); p.add_argument('--metal',action='store_true'); p.add_argument('--all',action='store_true',help='Render all cameras even in preview'); p.add_argument('--model-dir',type=Path,default=P.parent.parent/'web'/'models'/'v25'); p.add_argument('--legacy',action='store_true',help='Use original GLB with old Blender-only geometry upgrades'); a=p.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
 def log(*s): print(*s,flush=True)
 def bounds(o):
     pts=[o.matrix_world@Vector(c) for c in o.bound_box]; return [Vector([fn(v[i] for v in pts) for i in range(3)]) for fn in (min,max)]
@@ -22,11 +22,11 @@ def area(scene,name,loc,target,power,w,h):
     d=bpy.data.lights.new(name,'AREA'); d.energy=power; d.shape='RECTANGLE'; d.size=w; d.size_y=h; o=bpy.data.objects.new(name,d); scene.collection.objects.link(o); o.location=loc; aim(o,target); return o
 
 def run(f):
-    log('IMPORT',f); bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=str(P.parent.parent/'web'/'models'/('floor-'+('minus1' if f=='-1' else f)+'.glb'))); s=bpy.context.scene; s.unit_settings.system='METRIC'; bpy.context.view_layer.update()
+    log('IMPORT',f); bpy.ops.wm.read_factory_settings(use_empty=True); model_dir=P.parent.parent/'web'/'models' if a.legacy else a.model_dir; model_path=model_dir/('floor-'+('minus1' if f=='-1' else f)+'.glb'); assert model_path.is_file(), f'Missing {model_path}; generate/download V25 canonical GLBs or use --legacy'; bpy.ops.import_scene.gltf(filepath=str(model_path)); s=bpy.context.scene; s.unit_settings.system='METRIC'; bpy.context.view_layer.update()
     pre={'-1':'B1','1':'F1','2':'F2'}[f]; H={'-1':3.15,'1':2.8,'2':2.78}[f]; out=P/'output'/f; out.mkdir(parents=True,exist_ok=True)
     original=list(s.objects); log('Imported',len(original),'objects')
     # Replace only the verified first-floor sofa group. Exact outer envelope from V12 and plan.
-    if f=='1':
+    if a.legacy and f=='1':
         old=[o for o in original if o.name.startswith(('F1_sofa_81_','F1_sofa_83_','F1_back_82_','F1_back_84_'))]; assert len(old)==9, f'Unexpected sofa objects: {len(old)}'
         fabric=old[0].data.materials[0] if len(old[0].data.materials) else mat('Olive upholstery',(.18,.22,.12),.85)
         for o in old: bpy.data.objects.remove(o,do_unlink=True)
@@ -43,7 +43,7 @@ def run(f):
         log('Sofa replaced: 3000 x 1700 mm; left chaise; no transverse back in seat')
     log('MATERIALS',f)
     for o in list(s.objects):
-        if o.type!='MESH' or o.name.startswith('V14'): continue
+        if not a.legacy or o.type!='MESH' or o.name.startswith('V14'): continue
         if any(k in o.name.lower() for k in ('cabinet','tabletop','sofa','chair','bed_base','frame','casing')) and not o.modifiers:
             b=o.modifiers.new('Small edge bevel','BEVEL'); b.width=.002; b.segments=3; b.use_clamp_overlap=True
     for m in bpy.data.materials:
@@ -56,15 +56,15 @@ def run(f):
                     if k in m.name.lower(): r.default_value=v; break
     # Provisional ceiling panels on floors lacking them, preserve stair void. Floor 2 footprint has left recess.
     ceiling=mat('V14 matte ceiling',(.82,.80,.76),.86); frame=mat('V14 dark frame',(.075,.065,.055),.35)
-    if f=='-1':
+    if a.legacy and f=='-1':
         for i,(x0,x1,y0,y1) in enumerate([(0,1.65,3.2,6.865),(1.65,7.39,0,6.865)]): box(f'V14 ceiling {i}',x0,x1,y0,y1,H,H+.04,ceiling)
-    if f=='2':
+    if a.legacy and f=='2':
         for i,(x0,x1,y0,y1) in enumerate([(-1.196,0,2.2,6.47),(0,4.27,2.3,6.47),(4.27,10.92,0,6.47)]): box(f'V14 ceiling {i}',x0,x1,y0,y1,H,H+.04,ceiling)
     # Window frames on basement and upper floor, using actual imported opening bounds.
     wins=[o for o in s.objects if o.type=='MESH' and o.name.startswith(pre+'_window_') and o.name.split('_')[-1].isdigit()]
     for o in wins:
         lo,hi=bounds(o); x=(lo.x+hi.x)/2; t,b=-hi.y,-lo.y; z0,z1=lo.z,hi.z
-        if f!='1':
+        if a.legacy and f!='1':
             for yy in (t,b-.04): box('V14 frame jamb',x-.028,x+.028,yy,yy+.04,z0,z1,frame)
             for zz in (z0,z1-.04): box('V14 frame rail',x-.028,x+.028,t,b,zz,zz+.04,frame)
     log('LIGHTING',f); s.render.engine='CYCLES'; s.cycles.device='CPU'; s.cycles.samples=128 if a.quality=='final' else 24; s.cycles.use_denoising=True; s.cycles.max_bounces=12; s.cycles.transmission_bounces=8
