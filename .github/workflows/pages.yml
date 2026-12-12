@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: 'Diagnostic screenshots only (no deployment)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,8 +18,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: github-pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('townhouse-pr-{0}', github.event.pull_request.number) || (inputs.screenshots && 'townhouse-diagnostics' || 'townhouse-pages') }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -42,12 +47,30 @@ jobs:
               test -s "web/textures/pbr/$kind/$map.jpg" || exit 1
             done
           done
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: browser-ubuntu24-${{ runner.arch }}-three169-playwright1561-v1
       - name: Install pinned geometry build dependencies
         run: |
           npm install --no-save --package-lock=false three@0.169.0 playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Generate V25 GLBs and validate all three floors
-        run: node scripts/modeling/build-scene.mjs
+      - uses: actions/cache@v4
+        id: geometry-cache
+        with:
+          path: web/models/v25
+          key: glb-v25-three169-playwright1561-${{ hashFiles('web/models/floor-minus1.glb', 'web/models/floor-1.glb', 'web/models/floor-2.glb', 'web/js/geometry.js', 'web/js/furniture-fixes.js', 'web/js/plan-appliances.js', 'web/js/plan-geometry.js', 'scripts/modeling/geometry-build.mjs') }}
+      - name: Validate all three floors and editor
+        env:
+          CACHE_HIT: ${{ steps.geometry-cache.outputs.cache-hit }}
+          SCREENSHOTS: ${{ inputs.screenshots }}
+        run: |
+          args=()
+          if [ "$CACHE_HIT" = true ]; then args+=(--cached-models); fi
+          if [ "$SCREENSHOTS" = true ]; then args+=(--screenshots); fi
+          node scripts/modeling/build-scene.mjs "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -57,13 +80,13 @@ jobs:
             web/models/v25/
           if-no-files-found: warn
       - uses: actions/configure-pages@v5
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !inputs.screenshots
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !inputs.screenshots
         with:
           path: web
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !inputs.screenshots
     needs: build
     runs-on: ubuntu-24.04
     environment:
