@@ -32,7 +32,7 @@ export function createInteriorLighting(THREE,scene,invalidate){
  const level=room=>{const n=settings.rooms[floor]?.[room];return Number.isFinite(n)?Math.max(0,Math.min(100,n)):100};
  const factor=e=>{const s=scenes[settings.scenario];return level(e.room)/100*(e.kind==='stair'||e.kind==='linear'?s.accent:s.local)};
  const tint=()=>new THREE.Color().setRGB(...kelvinRGB(settings.temperature==='auto'?scenes[settings.scenario].kelvin:Number(settings.temperature)),THREE.SRGBColorSpace);
- function detach(){for(const g of glows){g.material.emissive?.copy(g.base);g.material.emissiveIntensity=g.intensity}glows=[];if(rig){for(const e of entries)e.light.shadow?.dispose();scene.remove(rig)}rig=null;entries=[];floor=null;$('lighting-rooms').replaceChildren();$('lighting-status').textContent='Загрузка этажа…'}
+ function detach(){for(const g of glows){g.material.emissive?.copy(g.base);g.material.emissiveIntensity=g.intensity}glows=[];if(rig){for(const e of entries)e.light.shadow?.dispose();scene.remove(rig);rig.clear()}rig=null;entries=[];floor=null;$('lighting-rooms').replaceChildren();$('lighting-status').textContent='Загрузка этажа…'}
  function add(room,kind,p,aim,cd,range,angle,source){
   if(!room)return;
   const light=new THREE.SpotLight(0xffffff,0,range,angle,.65,2);
@@ -51,6 +51,10 @@ export function createInteriorLighting(THREE,scene,invalidate){
   // Two low-output step accents positioned over the existing stair run. No new mesh or structural change.
   const steps=[];root.traverse(o=>{if(o.isMesh&&/^(V21[ _](B1|F1)|V29[ _]descent[ _]F1)[ _]/.test(o.name)){const b=new THREE.Box3().setFromObject(o);if(b.max.y>=0||f==='2')steps.push(b)}});
   if(steps.length){steps.sort((a,b)=>a.max.y-b.max.y);for(const b of [steps[Math.floor(steps.length*.35)],steps[Math.floor(steps.length*.7)]]){const c=b.getCenter(new THREE.Vector3()),p=c.clone();p.y=b.max.y+.55;add('Лестница','stair',p,new THREE.Vector3(c.x,b.max.y,c.z),5,1.25,.65,'inferred stair accent')}}
+  // Additional proposed task zones, based on the wardrobe and laundry positions
+  // in the existing model. No construction or fixture position is implied.
+  if(f==='−1')add('Постирочная','task',new THREE.Vector3(2.4,2.95,1.0),new THREE.Vector3(2.4,1.0,.8),55,2.8,.55,'inferred laundry task');
+  if(f==='2')add('Гардеробная','spot',new THREE.Vector3(4.7,2.68,5.1),new THREE.Vector3(4.7,.2,5.1),100,3.2,.48,'inferred dressing spot');
   // Preserve the existing geometry, materials and catalog; these lights are viewer-only.
   const rooms=[...new Set(entries.map(e=>e.room))];
   for(const room of rooms){const label=document.createElement('label'),name=document.createElement('span'),input=document.createElement('input'),out=document.createElement('output');
