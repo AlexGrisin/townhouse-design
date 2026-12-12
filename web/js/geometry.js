@@ -1,4 +1,4 @@
-import {detailFurniture} from './furniture-detail.js?v=32';
+import {detailFurniture} from './furniture-detail.js?v=32.1';
 import {fixFurniture} from './furniture-fixes.js?v=25';
 import {addPlanAppliances} from './plan-appliances.js?v=25';
 import {correctPlanGeometry} from './plan-geometry.js?v=29';
