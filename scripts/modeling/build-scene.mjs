@@ -108,7 +108,8 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.locator('#material-editor > summary').scrollIntoViewIfNeeded();
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2))throw Error('Mobile horizontal overflow');
- await page.screenshot({path:resolve(report,'editor-mobile.png'),fullPage:true});
+ // Capture the actual phone viewport rather than resizing the WebGL surface for a full-page screenshot.
+ await page.screenshot({path:resolve(report,'editor-mobile.png'),timeout:90000});
  await page.click('#mat-clear');
  if(await page.locator('#mat-focus').isEnabled())throw Error('Clear selection failed');
  await page.selectOption('#floor','2');
