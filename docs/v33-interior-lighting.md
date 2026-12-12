@@ -1,0 +1,12 @@
+# V33 – Interior lighting
+## Scope
+The web viewer replaces the original GLB evening point lights at their authored positions with downward spotlights. The original fixture meshes, canonical GLB, material variants and furniture geometry remain unchanged. Existing pendants over tables/island, ceiling spots, kitchen linear fixtures and desk lamps are independently grouped into named room/task zones. Existing fixture glow materials follow the active room dimmer and temperature. Two low-output stair accents are derived from existing tread geometry; laundry task and dressing-room spots use proposed positions based on modeled furniture. These are visual proposals, not verified electrical drawings. Kitchen linear fixtures are the original ceiling-level fixtures, not newly modeled under-cabinet strips. Stair accents are localized lights, not modeled LED profiles.
+ 
+## Controls
+Morning, day, sunset, evening and night presets set the directional sun angle/color, hemisphere and HDR environment intensity, exposure baseline and local light strength. The sun angles are artistic, not geographic or seasonal calculations. Room sliders scale relative to the current scenario; 0 disables that room's artificial lights but does not remove daylight. Auto temperature follows the scenario; manual 2700/3000/3500/4000 K uses an approximate blackbody RGB conversion. Preferences are stored separately from material variants in townhouse-lighting-v1. The day/evening quick button remains available.
+ 
+## Performance and limitations
+On-demand rendering and floor disposal from V32.2 remain active. Performance and Balanced use no local shadow maps; Ultra uses at most one 512px local spotlight shadow map plus the existing sun shadow. Directional cones and finite ranges reduce light spill, but unshadowed lights can illuminate adjacent rooms through partitions. No physical bounce lighting, calibrated lux, IES profiles or measured hardware FPS. The runtime lighting rig is deliberately a sibling of the geometry scene: exported GLB retains original authored lights (not V33 room/scenario settings). Blender render integration is out of scope.
+ 
+## Validation
+CI retains all prior GLB, stair, editor, texture, mobile switching and AO tests; adds checks for 9/13/9 authored lights by floor, zone availability, intensity and temperature presets, actual rendered frames, room isolation, persistence, reset, mobile overflow and local shadow budget. Diagnostic screenshot runs can save evening renders for each floor. Visual review and physical-device profiling remain pending.
