@@ -42,6 +42,20 @@ jobs:
               test -s "web/textures/pbr/$kind/$map.jpg" || exit 1
             done
           done
+      - name: Install pinned geometry build dependencies
+        run: |
+          npm install --no-save --package-lock=false three@0.169.0 playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Generate V25 GLBs and validate all three floors
+        run: node scripts/modeling/build-scene.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v25-geometry-report
+          path: |
+            geometry-report/
+            web/models/v25/
+          if-no-files-found: warn
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
