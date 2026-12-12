@@ -81,5 +81,40 @@ try{
  await page.fill('#mat-search','кровать');
  await page.waitForFunction(()=>[...document.querySelectorAll('#mat-item option')].filter(o=>o.textContent.includes('кровать')).length===2,undefined,{timeout:10000});
  if(await page.locator('#mat-item option').filter({hasText:'кровать'}).count()!==2)throw Error('Upper floor bed catalog missing');
- console.log('Canonical GLBs, viewer and V26 editor smoke checks completed');
+ // V27 themes: actual material controls, persistence, floor switching and isolation.
+ await page.setViewportSize({width:1440,height:1000});
+ if(await page.locator('#theme-list [data-theme]').count()!==4)throw Error('Expected four design themes');
+ async function selectWall(){
+  await page.selectOption('#mat-room','Общие элементы');
+  await page.fill('#mat-search','Стена');
+  const wall=page.locator('#mat-item option').filter({hasText:/^Стена/}).first();
+  if(!await wall.count())throw Error('Wall not found in editor');
+  await page.selectOption('#mat-item',await wall.getAttribute('value'));
+ }
+ const beforeDefault=JSON.stringify(JSON.parse(await saved()).variants.Default);
+ await selectWall();
+ for(const [id,color] of [['japandi','#f3efe5'],['warm','#eae1d4'],['contrast','#e8e7e2'],['iberian','#f4eee2']]){
+  await page.click('[data-theme="'+id+'"]');
+  if(await page.inputValue('#mat-color')!==color)throw Error('Theme did not change actual wall color '+id);
+  const store=JSON.parse(await saved());
+  if(store.themes[store.active]!==id)throw Error('Theme selection not persisted '+id);
+  if(await page.locator('[data-theme="'+id+'"]').getAttribute('aria-pressed')!=='true')throw Error('Active theme not indicated '+id);
+ }
+ for(const floor of ['1','−1']){
+  await page.selectOption('#floor',floor);
+  await page.waitForFunction(f=>window.townhouseAudit?.()?.floor===f&&document.querySelector('#status').textContent.includes('единый GLB'),floor,{timeout:60000});
+  await selectWall();
+  if(await page.inputValue('#mat-color')!=='#f4eee2')throw Error('Theme not applied across floors '+floor);
+ }
+ await page.selectOption('#mat-scope','object');
+ await page.locator('#mat-color').evaluate(o=>{o.value='#aa9988';o.dispatchEvent(new Event('input',{bubbles:true}))});
+ await page.click('#mat-apply');
+ await page.click('#theme-default');
+ if(JSON.stringify(JSON.parse(await saved()).variants.Default)!==beforeDefault)throw Error('Theme overwrote original variant');
+ await page.click('[data-theme="iberian"]');
+ if(await page.inputValue('#mat-color')!=='#aa9988')throw Error('Theme override not retained');
+ await page.click('#mat-reset');
+ if(await page.inputValue('#mat-color')!=='#f4eee2')throw Error('Reset did not restore theme baseline');
+ await capture('theme-iberian.png');
+ console.log('Canonical GLBs, V26 editor and V27 whole-home theme checks completed');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
