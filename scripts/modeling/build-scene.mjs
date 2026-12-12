@@ -83,7 +83,7 @@ try{
  if(await page.locator('#mat-item option').filter({hasText:'кровать'}).count()!==2)throw Error('Upper floor bed catalog missing');
  // V27 themes: actual material controls, persistence, floor switching and isolation.
  await page.setViewportSize({width:1440,height:1000});
- if(await page.locator('#theme-list [data-theme]').count()!==4)throw Error('Expected four design themes');
+ if(await page.locator('#theme-list [data-theme]').count()!==5)throw Error('Expected five design themes');
  async function selectWall(){
   await page.selectOption('#mat-room','Общие элементы');
   await page.fill('#mat-search','Стена');
@@ -93,7 +93,7 @@ try{
  }
  const beforeDefault=JSON.stringify(JSON.parse(await saved()).variants.Default);
  await selectWall();
- for(const [id,color] of [['japandi','#f3efe5'],['warm','#eae1d4'],['contrast','#e8e7e2'],['iberian','#f4eee2']]){
+ for(const [id,color] of [['japandi','#f3efe5'],['warm','#eae1d4'],['contrast','#e8e7e2'],['moody','#414940'],['iberian','#f4eee2']]){
   await page.click('[data-theme="'+id+'"]');
   if(await page.inputValue('#mat-color')!==color)throw Error('Theme did not change actual wall color '+id);
   const store=JSON.parse(await saved());
@@ -116,5 +116,12 @@ try{
  await page.click('#mat-reset');
  if(await page.inputValue('#mat-color')!=='#f4eee2')throw Error('Reset did not restore theme baseline');
  await capture('theme-iberian.png');
+ await page.click('[data-theme="moody"]');
+ if(await page.inputValue('#mat-color')!=='#414940')throw Error('Moody basement wall color');
+ await page.selectOption('#floor','1');
+ await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='1'&&document.querySelector('#status').textContent.includes('единый GLB'),undefined,{timeout:60000});
+ await selectWall();
+ if(await page.inputValue('#mat-color')!=='#414940')throw Error('Moody main-floor wall color');
+ await capture('theme-moody.png');
  console.log('Canonical GLBs, V26 editor and V27 whole-home theme checks completed');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
