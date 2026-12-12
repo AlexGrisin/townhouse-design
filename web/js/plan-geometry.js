@@ -50,6 +50,21 @@ export function correctPlanGeometry(THREE,root,floor){
   const polys=flightPolys(),step=rise/(polys.length+1);
   polys.forEach((poly,i)=>solid(n+(i+1),poly,[],offset+step*i,step,m));
  }
+ function basementDescent(m){
+  // Match all nine measured lower treads to V21; only upper continuation is provisional.
+  const turn=1.0114,run=1.878;
+  const polys=[];
+  for(let i=0;i<6;i++){const end=z+turn+run-i*run/6;polys.push(rect(x,x+1.30,end-run/6,end))}
+  const p=[x+1.22,z+turn],edge=[[x,z+turn],[x,z+.65*turn],[x+.50,z],[x+1.22,z]];
+  polys.push([p,edge[0],edge[1]],[p,edge[1],[x,z],edge[2]],[p,edge[2],edge[3]]);
+  polys.forEach((poly,i)=>solid('V29 descent B1 '+(i+1),poly,[],-3.30+.2*i,.2,m));
+  const remaining=[];
+  for(let i=0;i<3;i++)remaining.push(rect(x+1.22+(rx-x-1.22)*i/3,x+1.22+(rx-x-1.22)*(i+1)/3,z,join));
+  const q=[rx,join];remaining.push([q,[rx,z],[rx+R,z],[rx+R,z+D/2]],[q,[rx+R,z+D/2],[rx+R,join]]);
+  for(let i=0;i<3;i++)remaining.push(rect(rx,rx+R,join+i*.79/3,join+(i+1)*.79/3));
+  const step=(3.30-1.8)/(remaining.length+1);
+  remaining.forEach((poly,i)=>solid('V29 descent B1 '+(i+10),poly,[],-1.5+step*i,step,m));
+ }
  if(floor==='1'||floor==='2'){
   const slab=meshes(new RegExp('^F'+floor+'_slab_0$'))[0];if(!slab)throw Error('Missing stair slab '+floor);
   const outer=floor==='1'?[[0,0],[10.93611,0],[10.93611,4.15572],[9.72608,4.15572],[9.72608,6.13481],[10.93611,6.13481],[10.93611,6.43467],[0,6.43467]]:
@@ -61,7 +76,7 @@ export function correctPlanGeometry(THREE,root,floor){
    const old=meshes(/^F1_(stair|winder)_\d+$/);if(old.length!==15)throw Error('Unexpected F1 stair count '+old.length);
    const m=old[0].material;old.forEach(o=>o.removeFromParent());
    flight('V21 F1 ',2.95,0,m);
-   flight('V29 descent B1 ',3.30,-3.30,m);
+   basementDescent(m);
   }else{
    const old=meshes(/^F2_stair_guard_44$/);if(old.length!==1)throw Error('Missing upper stair guard');
    const b=bounds(old),m=old[0].material;old[0].removeFromParent();
