@@ -35,11 +35,23 @@ try{
   const response=await page.request.get(url+'/three/'+p);await route.fulfill({response,headers:{...response.headers(),'access-control-allow-origin':'*'}});
  });
  await page.goto(url+'/');
+ // Wait on a cheap, explicit lifecycle state; geometry inventory is deliberately
+ // collected once after readiness rather than recalculated on every poll.
+ async function waitFloor(floor,timeout=30000){
+  const started=Date.now();
+  try{
+   await page.waitForFunction(f=>{const s=window.townhouseLoadState?.();return s?.floor===f&&(s.phase==='ready'||s.phase==='error')},floor,{timeout,polling:150});
+   const state=await page.evaluate(()=>window.townhouseLoadState());
+   if(state.phase!=='ready'||state.loadedFloor!==floor||!state.canonical||state.contextLost)throw Error('Floor not ready: '+JSON.stringify(state));
+   console.log('Floor ready',floor,Date.now()-started+'ms',JSON.stringify(state));
+   return state;
+  }catch(e){const diagnostic=await page.evaluate(()=>({load:window.townhouseLoadState?.(),status:document.querySelector('#status')?.textContent,requested:document.querySelector('#floor')?.value,quality:document.querySelector('#quality')?.value}));throw Error('Floor '+floor+' failed: '+JSON.stringify(diagnostic),{cause:e})}
+ }
  const capture=async(name)=>{if(!process.argv.includes('--screenshots'))return;try{await page.screenshot({path:resolve(report,name),timeout:15000})}catch(e){console.warn('Optional screenshot failed: '+name+' '+e.message)}};
  await page.selectOption('#quality','performance');
  for(const floor of ['1','−1','2']){
   await page.selectOption('#floor',floor);
-  await page.waitForFunction(f=>document.querySelector('#status').textContent.includes('единый GLB')&&window.townhouseAudit?.()?.floor===f,floor,{timeout:60000});
+  await waitFloor(floor,60000);
   const audit=await page.evaluate(()=>window.townhouseAudit());if(!audit||audit.objects.length<150)throw Error('Viewer audit failed '+floor);
   const file=floor==='−1'?'floor-minus1.glb':'floor-'+floor+'.glb',expected=manifest.floors[file].detailStats;
   if(audit.detailStats?.rounded!==expected.rounded||audit.detailStats?.seams!==expected.seams)throw Error('Viewer detail metadata mismatch '+floor);
@@ -49,7 +61,7 @@ try{
  }
  // V26 editor interaction tests on the unchanged canonical model.
  await page.selectOption('#floor','1');
- await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='1'&&document.querySelector('#status').textContent.includes('единый GLB'));
+ await waitFloor('1');
  await page.locator('#material-editor > summary').click();
  await page.selectOption('#mat-room','Кухня');
  await page.fill('#mat-search','остров');
@@ -80,10 +92,20 @@ try{
  await page.click('#mat-clear');
  if(await page.locator('#mat-focus').isEnabled())throw Error('Clear selection failed');
  await page.selectOption('#floor','2');
- await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='2');
+ await waitFloor('2');
  await page.fill('#mat-search','кровать');
  await page.waitForFunction(()=>[...document.querySelectorAll('#mat-item option')].filter(o=>o.textContent.includes('кровать')).length===2,undefined,{timeout:10000});
  if(await page.locator('#mat-item option').filter({hasText:'кровать'}).count()!==2)throw Error('Upper floor bed catalog missing');
+ // Exercise the formerly flaky mobile switch multiple times at the same 30s budget.
+ for(const floor of ['1','2','−1','2']){await page.selectOption('#floor',floor);await waitFloor(floor)}
+ // Rapid changes must not let a stale asynchronous model replace the last requested floor.
+ await page.evaluate(()=>{const s=document.querySelector('#floor');for(const floor of ['1','−1','2']){s.value=floor;s.dispatchEvent(new Event('change',{bubbles:true}))}});
+ await waitFloor('2');
+ await page.waitForTimeout(700);
+ const idle0=await page.evaluate(()=>window.townhouseLoadState());
+ await page.waitForTimeout(700);
+ const idle1=await page.evaluate(()=>window.townhouseLoadState());
+ if(idle1.phase!=='ready'||idle1.loadedFloor!=='2'||idle1.contextLost||idle1.frames-idle0.frames>3)throw Error('Idle render or stale floor regression: '+JSON.stringify({idle0,idle1}));
  // V27 themes: actual material controls, persistence, floor switching and isolation.
  await page.setViewportSize({width:1440,height:1000});
  if(await page.locator('#theme-list [data-theme]').count()!==5)throw Error('Expected five design themes');
@@ -105,7 +127,7 @@ try{
  }
  for(const floor of ['1','−1']){
   await page.selectOption('#floor',floor);
-  await page.waitForFunction(f=>window.townhouseAudit?.()?.floor===f&&document.querySelector('#status').textContent.includes('единый GLB'),floor,{timeout:60000});
+  await waitFloor(floor,60000);
   await selectWall();
   if(await page.inputValue('#mat-color')!=='#f4eee2')throw Error('Theme not applied across floors '+floor);
  }
@@ -122,7 +144,7 @@ try{
  await page.click('[data-theme="moody"]');
  if(await page.inputValue('#mat-color')!=='#414940')throw Error('Moody basement wall color');
  await page.selectOption('#floor','1');
- await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='1'&&document.querySelector('#status').textContent.includes('единый GLB'),undefined,{timeout:60000});
+ await waitFloor('1',60000);
  await selectWall();
  if(await page.inputValue('#mat-color')!=='#414940')throw Error('Moody main-floor wall color');
  await page.click('#stairs-down');
@@ -132,7 +154,7 @@ try{
  await capture('stairs-down-1.png');
  await page.click('#stairs-down');
  await page.selectOption('#floor','2');
- await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='2'&&document.querySelector('#status').textContent.includes('единый GLB'),undefined,{timeout:60000});
+ await waitFloor('2',60000);
  await page.click('#stairs-down');
  if(!(await page.evaluate(()=>window.townhouseAudit().objects)).some(o=>/^V29[ _]descent[ _]F1/.test(o.name)&&o.visible))throw Error('Upper descent missing');
  await capture('stairs-down-2.png');
@@ -154,9 +176,12 @@ try{
  // Small software-rendered viewport to validate both optional passes without expensive full-size GPU buffers.
  await page.setViewportSize({width:640,height:480});
  for(const [q,mode] of [['balanced','SSAO'],['ultra','GTAO']]){
+  const beforeFrames=await page.evaluate(()=>window.townhouseLoadState().frames);
   await page.selectOption('#quality',q);
-  if(info.aoSupported)await page.waitForFunction(m=>window.townhouseAudit()?.ao===m,mode,{timeout:20000});
+  if(info.aoSupported)await page.waitForFunction(m=>window.townhouseAudit()?.ao===m,mode,{timeout:20000,polling:250});
   else if(await page.evaluate(()=>window.townhouseAudit()?.ao)!=='direct')throw Error('AO fallback not direct');
+  await page.waitForFunction(n=>window.townhouseLoadState().frames>n,beforeFrames,{timeout:20000,polling:150});
+  if(await page.evaluate(()=>window.townhouseLoadState().contextLost))throw Error('Context lost in '+q);
   await capture('quality-'+q+'.png');
  }
  await page.selectOption('#quality','performance');
