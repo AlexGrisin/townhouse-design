@@ -8,6 +8,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {applyGeometry} from '/js/geometry.js';
+import {collectDetailStats} from '/js/furniture-detail.js';
 const loader=new GLTFLoader();
 const inventory=root=>{root.updateMatrixWorld(true);const out=[];root.traverse(o=>{if(o.isMesh){const b=new THREE.Box3().setFromObject(o);const min=b.min.toArray(),max=b.max.toArray();if([...min,...max].some(v=>!Number.isFinite(v)))throw Error('Nonfinite geometry '+o.name);out.push({name:o.name,min,max})}});return out};
 window.buildFloor=async(floor,file)=>{
@@ -54,6 +55,8 @@ window.buildFloor=async(floor,file)=>{
  assert(count(/^V23 door_leaf/)>=2,'Missing door leaves');
  const buffer=await new GLTFExporter().parseAsync(scene,{binary:true,onlyVisible:false});
  const reload=await loader.parseAsync(buffer,'');
+ const detailStats=collectDetailStats(reload.scene),expected=scene.userData.detailStats;
+ assert(detailStats.rounded===expected.rounded&&detailStats.seams===expected.seams,'GLB detail node metadata lost: '+JSON.stringify(detailStats)+' vs '+JSON.stringify(expected));
  const roundtrip=inventory(reload.scene);
  assert(roundtrip.length===objects.length,'GLB mesh count changed '+objects.length+' / '+roundtrip.length);
  // Check overall bounds after serialisation; names may be sanitised by the loader.
@@ -61,7 +64,7 @@ window.buildFloor=async(floor,file)=>{
  assert(bounds(objects).every((v,i)=>Math.abs(v-bounds(roundtrip)[i])<.002),'GLB bounds changed');
  const blob=new Blob([buffer],{type:'application/octet-stream'});
  const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(blob)});
- return {data,objects,roundtripCount:roundtrip.length,bounds:bounds(objects)};
+ return {data,objects,detailStats,roundtripCount:roundtrip.length,bounds:bounds(objects)};
 };
 </script>`;
 const files=['floor-minus1.glb','floor-1.glb','floor-2.glb'];
@@ -69,11 +72,11 @@ export async function generateModels(page,url,dest,report){
  await page.goto(url+'/__geometry_build');await page.waitForFunction(()=>typeof window.buildFloor==='function');
  const manifest={version:25,source:'shared geometry.js',floors:{}};
  for(const [floor,file] of [['−1','floor-minus1.glb'],['1','floor-1.glb'],['2','floor-2.glb']]){
-  const {data,objects,roundtripCount,bounds}=await page.evaluate(([f,n])=>window.buildFloor(f,n),[floor,file]);
+  const {data,objects,detailStats,roundtripCount,bounds}=await page.evaluate(([f,n])=>window.buildFloor(f,n),[floor,file]);
   const bytes=Buffer.from(data,'base64');await writeFile(resolve(dest,file),bytes);
-  await writeFile(resolve(report,file+'.json'),JSON.stringify({floor,objects,roundtripCount,bounds},null,2));
-  manifest.floors[file]={sha256:createHash('sha256').update(bytes).digest('hex'),meshes:roundtripCount,bounds};
-  console.log('Generated',file,roundtripCount,'meshes');
+  await writeFile(resolve(report,file+'.json'),JSON.stringify({floor,objects,detailStats,roundtripCount,bounds},null,2));
+  manifest.floors[file]={sha256:createHash('sha256').update(bytes).digest('hex'),meshes:roundtripCount,bounds,detailStats};
+  console.log('Generated',file,roundtripCount,'meshes',JSON.stringify(detailStats));
  }
  await writeFile(resolve(dest,'manifest.json'),JSON.stringify(manifest,null,2));
 }
@@ -84,6 +87,7 @@ export async function validateCachedModels(dest){
   const bytes=await readFile(resolve(dest,file)),entry=m.floors?.[file];
   if(bytes.length<20||bytes.readUInt32LE(0)!==0x46546c67||bytes.readUInt32LE(4)!==2||bytes.readUInt32LE(8)!==bytes.length)throw Error('Invalid GLB '+file);
   if(!entry||entry.sha256!==createHash('sha256').update(bytes).digest('hex')||!Number.isInteger(entry.meshes)||entry.meshes<=150||entry.bounds?.length!==6||!entry.bounds.every(Number.isFinite))throw Error('Invalid cached manifest entry '+file);
+  if(!Number.isInteger(entry.detailStats?.rounded)||entry.detailStats.rounded<=0||!Number.isInteger(entry.detailStats?.seams)||entry.detailStats.seams<0||(file==='floor-1.glb'&&entry.detailStats.seams===0))throw Error('Invalid cached detail metadata '+file);
   console.log('Verified canonical GLB',file,entry.meshes,'meshes');
  }
 }
