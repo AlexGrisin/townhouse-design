@@ -182,6 +182,8 @@ try{
   else if(await page.evaluate(()=>window.townhouseLoadState()?.ao)!=='direct')throw Error('AO fallback not direct');
   await page.waitForFunction(n=>window.townhouseLoadState().frames>n,beforeFrames,{timeout:20000,polling:150});
   if(await page.evaluate(()=>window.townhouseLoadState().contextLost))throw Error('Context lost in '+q);
+  const localShadows=await page.evaluate(()=>window.townhouseLightingAudit().lights.filter(l=>l.shadow).length);
+  if(localShadows!==(q==='ultra'?1:0))throw Error('Unexpected local shadow budget '+q+' '+localShadows);
   await capture('quality-'+q+'.png');
  }
  await page.selectOption('#quality','performance');
@@ -189,7 +191,7 @@ try{
  // V33: inspect actual light instances, not just controls. Keep full previous regression checks.
  await page.locator('#lighting-panel > summary').click();
  const lightAudit=()=>page.evaluate(()=>window.townhouseLightingAudit());
- const setScenario=async id=>{await page.selectOption('#lighting-scenario',id);const a=await lightAudit();if(a.scenario!==id)throw Error('Lighting scenario not applied '+id);return a};
+ const setScenario=async id=>{const frames=await page.evaluate(()=>window.townhouseLoadState().frames);await page.selectOption('#lighting-scenario',id);await page.waitForFunction(n=>window.townhouseLoadState().frames>n,frames,{timeout:20000,polling:150});const a=await lightAudit();if(a.scenario!==id)throw Error('Lighting scenario not applied '+id);return a};
  for(const [floor,baseCount,required] of [['−1',9,['Кухня','Гостиная','Столовая','Санузел','Хранение','Постирочная','Лестница']],['1',13,['Кухня','Столовая','Гостиная','Прихожая','Санузел','Лестница']],['2',9,['Главная спальня','Малая спальня','Кабинет','Санузел','Коридор','Гардеробная','Лестница']]]){
   await page.selectOption('#floor',floor);await waitFloor(floor);
   const a=await setScenario('evening');
@@ -219,7 +221,7 @@ try{
  await page.setViewportSize({width:390,height:844});
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2))throw Error('Lighting panel mobile overflow');
  await capture('lighting-mobile.png');
- await page.locator('#lighting-panel > summary').click();
  await setScenario('day');
+ await page.locator('#lighting-panel > summary').click();
  console.log('Canonical GLBs, editor, five themes, 25 PBR packs and V33 room lighting validated');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
