@@ -2,7 +2,7 @@ import {createInteriorLighting} from './interior-lighting.js?v=33';
 import {collectDetailStats} from './furniture-detail.js?v=32.1';
 import {createLightingEffects} from './lighting-effects.js?v=32';
 import {applyGeometry} from './geometry.js?v=32.1';
-import {createRealism} from './realism.js?v=32.2';
+import {createRealism} from './realism.js?v=33.1';
 import {createMaterialEditor} from './material-editor.js?v=33.1';
 
 const status=s=>$('status').textContent=s;let timer=setTimeout(()=>status('Загрузка CDN не завершена. Проверьте интернет; доступен резервный рендер.'),15000);
