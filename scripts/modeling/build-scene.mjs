@@ -122,6 +122,17 @@ try{
  await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='1'&&document.querySelector('#status').textContent.includes('единый GLB'),undefined,{timeout:60000});
  await selectWall();
  if(await page.inputValue('#mat-color')!=='#414940')throw Error('Moody main-floor wall color');
+ await page.click('#stairs-down');
+ if(await page.locator('#stairs-down').getAttribute('aria-pressed')!=='true')throw Error('Descent toggle not active');
+ const visible=await page.evaluate(()=>window.townhouseAudit().objects);
+ if(!visible.some(o=>/^V29[ _]descent[ _]B1/.test(o.name)&&o.visible)||visible.some(o=>/^V21[ _]F1[ _]/.test(o.name)&&o.visible))throw Error('Basement descent cutaway visibility');
+ await capture('stairs-down-1.png');
+ await page.click('#stairs-down');
+ await page.selectOption('#floor','2');
+ await page.waitForFunction(()=>window.townhouseAudit?.()?.floor==='2'&&document.querySelector('#status').textContent.includes('единый GLB'),undefined,{timeout:60000});
+ await page.click('#stairs-down');
+ if(!(await page.evaluate(()=>window.townhouseAudit().objects)).some(o=>/^V29[ _]descent[ _]F1/.test(o.name)&&o.visible))throw Error('Upper descent missing');
+ await capture('stairs-down-2.png');
  await capture('theme-moody.png');
  console.log('Canonical GLBs, V26 editor and V27 whole-home theme checks completed');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
