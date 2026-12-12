@@ -1,5 +1,5 @@
-import {themes,hasTheme,themeValue} from './interior-themes.js?v=27';
-import {describe,partLabel} from './object-catalog.js?v=26';
+import {themes,hasTheme,themeValue} from './interior-themes.js?v=28';
+import {describe,partLabel} from './object-catalog.js?v=28';
 // Material editor: per-floor, per-mesh and per-material-slot overrides.
 export function createMaterialEditor(THREE, canvas, camera, getRoot, getFloor, realism, navigation) {
  const $=id=>document.getElementById(id), key='townhouse-materials-v1';

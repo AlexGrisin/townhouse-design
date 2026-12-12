@@ -20,7 +20,21 @@ window.buildFloor=async(floor,file)=>{
  assert(objects.length>150,'Unexpectedly few meshes');
  if(floor==='−1'){assert(has('washer glass')&&has('dryer glass')&&has('basement refrigerator upper door'),'Missing appliances');assert(count(/^V21 B1 (stair|winder)/)===9,'Basement tread count');}
  if(floor==='1'){for(const name of ['kitchen refrigerator upper door','oven glass','microwave glass','dishwasher door','integrated freezer front','V23 hall mirror'])assert(has(name),'Missing '+name);assert(count(/^V21 F1 /)===15,'First-floor tread count');}
- if(floor==='2')assert(has('V23 bedroom mirror')&&has('V23 dressing mirror'),'Missing mirrors');
+ if(floor==='2'){
+  assert(has('V23 bedroom mirror')&&has('V23 dressing mirror'),'Missing mirrors');
+  const shelf=objects.filter(o=>o.name.startsWith('V28 hall shelf '));
+  const display=objects.filter(o=>o.name.startsWith('V23 display 74 '));
+  assert(shelf.length===7&&display.length>=7,'Missing hall shelf or display parts');
+  const limits=rows=>[Math.min(...rows.map(o=>o.min[0])),Math.max(...rows.map(o=>o.max[0]))];
+  const [l,r]=limits(shelf),[dl,dr]=limits(display);
+  assert(Math.abs(r-l-.430)<.002&&Math.abs(l-dr)<.002&&Math.abs(r-dl-1.501)<.005,'Hall shelf must adjoin display, combined 1500 mm');
+  assert(shelf.every(o=>o.min[2]>=4.003&&o.max[2]<=4.374),'Shelf intrudes into corridor or wall');
+  const glass=display.find(o=>o.name.endsWith('glass')),back=display.find(o=>o.name.endsWith('back'));
+  assert(glass&&back&&glass.max[2]<back.min[2],'Display glass faces wrong direction');
+  const mirror=objects.find(o=>o.name==='V23 dressing mirror');
+  assert(mirror.min[2]>=4.509&&mirror.max[2]<=4.523,'Dressing mirror must be outside partition');
+  assert(!objects.some(o=>/^F2_cabinet_(72|top_73)_detail/.test(o.name)),'Old misplaced corridor furniture remains');
+ }
  assert(count(/^V23 door_leaf/)>=2,'Missing door leaves');
  const buffer=await new GLTFExporter().parseAsync(scene,{binary:true,onlyVisible:false});
  const reload=await loader.parseAsync(buffer,'');

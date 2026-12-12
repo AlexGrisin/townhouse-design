@@ -69,9 +69,23 @@ export function correctPlanGeometry(THREE,root,floor){
   box('V23 hall mirror',7.6358,8.5058,.95,2.18,6.112,6.124,mirror);
  }
  if(floor==='2'){
-  shelf(82,83,1,2);shelf(74,75,1,2,true);
+  shelf(82,83,1,2);
+  // Floor 2 furniture plan: 1070 mm display + 430 mm open shelf, total 1500 mm.
+  // Both face the corridor (negative Z), against the partition at Z=4.373 m.
+  const hallOld=meshes(/^F2_cabinet_(72|top_73)_detail\d+$/);
+  const displayOld=meshes(/^F2_cabinet_(74|top_75)_detail\d+$/);
+  if(!hallOld.length||!displayOld.length)throw Error('Missing upper hall furniture');
+  const displayBounds=bounds(displayOld),hallBounds=bounds(hallOld);
+  shelf(74,75,-1,2,true);
+  const l=displayBounds.max.x,r=l+.430,t=displayBounds.min.z,d=4.373;
+  const lo=hallBounds.min.y,hi=hallBounds.max.y,k=.024,m=hallOld[0].material;
+  hallOld.forEach(o=>o.removeFromParent());
+  box('V28 hall shelf left',l,l+k,lo,hi,t,d,m);
+  box('V28 hall shelf right',r-k,r,lo,hi,t,d,m);
+  box('V28 hall shelf back',l+k,r-k,lo+k,hi-k,d-k,d,m);
+  for(let j=0;j<=3;j++){const y=lo+(hi-lo-k)*j/3;box('V28 hall shelf horizontal '+j,l+k,r-k,y,y+k,t,d,m)}
   box('V23 bedroom mirror',1.9773,3.0773,.85,2.05,1.600,1.612,mirror);
-  box('V23 dressing mirror',4.284,5.284,.90,2.10,4.377,4.389,mirror);
+  box('V23 dressing mirror',4.284,5.284,.90,2.10,4.510,4.522,mirror);
  }
  root.updateMatrixWorld(true);
 }
