@@ -35,14 +35,18 @@ jobs:
         id: pbr-cache
         with:
           path: web/textures/pbr
-          key: pbr-v1-${{ hashFiles('scripts/modeling/fetch_pbr.py') }}
+          key: pbr-v1-${{ hashFiles('scripts/modeling/fetch_pbr.py', 'web/js/material-library.js') }}
       - name: Prepare CC0 PBR textures and HDRI
         if: steps.pbr-cache.outputs.cache-hit != 'true'
-        run: python3 scripts/modeling/fetch_pbr.py
+        run: |
+          python3 -m pip install --user pillow
+          python3 scripts/modeling/fetch_pbr.py
       - name: Validate realism assets
         run: |
           test -s web/textures/pbr/day.hdr
-          for kind in wood floor fabric tile stone plaster; do
+          test -s web/textures/pbr/manifest.json
+          python3 -c 'import json; assert len(json.load(open("web/textures/pbr/manifest.json"))) == 25'
+          for kind in $(python3 -c 'import json; print(" ".join(x["id"] for x in json.load(open("web/textures/pbr/manifest.json"))))'); do
             for map in color normal roughness; do
               test -s "web/textures/pbr/$kind/$map.jpg" || exit 1
             done
