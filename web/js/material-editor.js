@@ -26,7 +26,7 @@ export function createMaterialEditor(THREE, canvas, camera, getRoot, getFloor, r
  }
  // Only changes to shader features (map presence), not color or texture repeat,
  // require a new Three.js material program. Keep original slot semantics.
- const signature=m=>[m.map,m.normalMap,m.roughnessMap].map(Boolean).join(':');
+ const signature=m=>[m.map,m.normalMap,m.roughnessMap].map(t=>t?[t.mapping,t.channel,t.colorSpace].join(','):'none').join(':');
  function restore(o,i){const m=slots(o)[i],b=originals.get(slotKey(o,i));if(!b)return;if(m.color&&b.color)m.color.copy(b.color);if('roughness'in m)m.roughness=b.roughness;m.map=b.map;if('normalMap'in m){m.normalMap=b.normalMap;if(b.normalScale)m.normalScale.copy(b.normalScale)}if('roughnessMap'in m)m.roughnessMap=b.roughnessMap}
  let writes=0,shaderChanges=0,previewParts=[];
  function apply(o,i,v){const m=slots(o)[i],before=signature(m);restore(o,i);
