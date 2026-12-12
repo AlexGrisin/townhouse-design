@@ -25,7 +25,7 @@ export function surfaceRole(name,material,floor){
  if(/ceiling/.test(n))return 'ceiling';
  if(/wall|lintel|sill|door header/.test(n)&&!/casing/.test(n))return 'wall';
  if(/slab|floor|parquet/.test(n))return floor==='2'?'upperFloor':'floor';
- if(/v21 |stair|winder/.test(n))return 'stair';
+ if(/v21 |v29 descent|stair|winder/.test(n))return 'stair';
  if(/door leaf|door casing/.test(n))return 'door';
  if(/curtain/.test(n))return 'curtain';
  if(/mattress|pillow/.test(n))return 'bedding';
