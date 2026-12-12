@@ -18,6 +18,8 @@ window.buildFloor=async(floor,file)=>{
  const count=re=>objects.filter(o=>re.test(o.name)).length;
  const assert=(ok,msg)=>{if(!ok)throw Error(floor+': '+msg)};
  assert(objects.length>150,'Unexpectedly few meshes');
+ assert(scene.userData.detailStats?.rounded>0,'No furniture details generated');
+ if(floor==='1')assert(scene.userData.detailStats.seams>0,'Missing upholstery seams');
  if(floor==='−1'){assert(has('washer glass')&&has('dryer glass')&&has('basement refrigerator upper door'),'Missing appliances');assert(count(/^V21 B1 (stair|winder)/)===9,'Basement tread count');}
  if(floor==='1'){for(const name of ['kitchen refrigerator upper door','oven glass','microwave glass','dishwasher door','integrated freezer front','V23 hall mirror'])assert(has(name),'Missing '+name);assert(count(/^V21 F1 /)===15,'First-floor tread count');}
  if(floor==='2'){
