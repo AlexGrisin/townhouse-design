@@ -2,8 +2,8 @@
 // Existing furniture positions and GLB geometry are retained; only chair yaw changes.
 export function fixFurniture(THREE,root,floor){
  const config={
- '−1':{chairs:[[57,58,52],[59,60,52],[61,62,52],[63,64,52],[65,66,52],[67,68,52]],prefix:'B1',tv:[{id:'lounge',x:4.276,z:2.43,y:1.10,inches:55}]},
- '1':{chairs:[[72,73,70],[74,75,70],[76,77,70],[91,92,86],[93,94,86],[95,96,86],[97,98,86]],prefix:'F1',tv:[{id:'living',x:2.339,z:2.40,y:1.10,inches:55}]},
+ '−1':{chairs:[[57,58,52],[59,60,52],[61,62,52],[63,64,52],[65,66,52],[67,68,52]],prefix:'B1',tv:[{id:'lounge',x:4.276,z:2.43,y:1.10,inches:65}]},
+ '1':{chairs:[[72,73,70],[74,75,70],[76,77,70],[91,92,86],[93,94,86],[95,96,86],[97,98,86]],prefix:'F1',tv:[{id:'living',x:2.339,z:2.40,y:1.10,inches:65}]},
  '2':{chairs:[[59,60,54],[89,90,84],[100,101,95]],prefix:'F2',tv:[{id:'bedroom-left',x:1.137,z:1.65,y:1.40,inches:43},{id:'bedroom-right',x:8.308,z:3.44,y:1.40,inches:43}]}
  }[floor];if(!config)return;
  const {prefix}=config;
