@@ -178,13 +178,13 @@ try{
  for(const [q,mode] of [['balanced','SSAO'],['ultra','GTAO']]){
   const beforeFrames=await page.evaluate(()=>window.townhouseLoadState().frames);
   await page.selectOption('#quality',q);
-  if(info.aoSupported)await page.waitForFunction(m=>window.townhouseAudit()?.ao===m,mode,{timeout:20000,polling:250});
-  else if(await page.evaluate(()=>window.townhouseAudit()?.ao)!=='direct')throw Error('AO fallback not direct');
+  if(info.aoSupported)await page.waitForFunction(m=>{const s=window.townhouseLoadState();return s.ao===m&&s.lastRenderedAO===m},mode,{timeout:20000,polling:250});
+  else if(await page.evaluate(()=>window.townhouseLoadState()?.ao)!=='direct')throw Error('AO fallback not direct');
   await page.waitForFunction(n=>window.townhouseLoadState().frames>n,beforeFrames,{timeout:20000,polling:150});
   if(await page.evaluate(()=>window.townhouseLoadState().contextLost))throw Error('Context lost in '+q);
   await capture('quality-'+q+'.png');
  }
  await page.selectOption('#quality','performance');
- await page.waitForFunction(()=>window.townhouseAudit()?.ao==='direct');
+ await page.waitForFunction(()=>{const s=window.townhouseLoadState();return s.ao==='direct'&&s.lastRenderedAO==='direct'},undefined,{timeout:20000,polling:150});
  console.log('Canonical GLBs, editor, five themes, lighting and 25 PBR packs validated');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
