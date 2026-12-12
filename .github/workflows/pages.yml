@@ -39,8 +39,9 @@ jobs:
       - name: Prepare CC0 PBR textures and HDRI
         if: steps.pbr-cache.outputs.cache-hit != 'true'
         run: |
-          python3 -m pip install --user pillow
-          python3 scripts/modeling/fetch_pbr.py
+          python3 -m venv /tmp/townhouse-pbr-venv
+          /tmp/townhouse-pbr-venv/bin/pip install pillow==11.3.0
+          /tmp/townhouse-pbr-venv/bin/python scripts/modeling/fetch_pbr.py
       - name: Validate realism assets
         run: |
           test -s web/textures/pbr/day.hdr
@@ -65,7 +66,7 @@ jobs:
         id: geometry-cache
         with:
           path: web/models/v25
-          key: glb-v25-three169-playwright1561-${{ hashFiles('web/models/floor-minus1.glb', 'web/models/floor-1.glb', 'web/models/floor-2.glb', 'web/js/geometry.js', 'web/js/furniture-fixes.js', 'web/js/plan-appliances.js', 'web/js/plan-geometry.js', 'scripts/modeling/geometry-build.mjs') }}
+          key: glb-v25-three169-playwright1561-${{ hashFiles('web/models/floor-minus1.glb', 'web/models/floor-1.glb', 'web/models/floor-2.glb', 'web/js/geometry.js', 'web/js/furniture-fixes.js', 'web/js/plan-appliances.js', 'web/js/plan-geometry.js', 'web/js/furniture-detail.js', 'scripts/modeling/geometry-build.mjs') }}
       - name: Validate all three floors and editor
         env:
           CACHE_HIT: ${{ steps.geometry-cache.outputs.cache-hit }}
