@@ -32,7 +32,7 @@ export function surfaceRole(name,material,floor){
  if(/sofa|v14 sofa/.test(n)||(/olive|fabric|linen/.test(m)&&/back (71|82|84|92)( |$)/.test(n)))return 'sofa';
  if(/olive|fabric|linen|upholster/.test(m)&&/seat|back|chair/.test(n))return 'seat';
  if(/cabinet top|countertop|tabletop/.test(n))return /stone|marble/.test(m)?'counter':'cabinet';
- if(/cabinet|v23 shelf|v23 display|bed base|coffee table/.test(n)&&/oak|wood|greige|plan cabinet/.test(m)){
+ if(/cabinet|v23 shelf|v23 display|v28 hall shelf|bed base|coffee table/.test(n)&&/oak|wood|greige|plan cabinet/.test(m)){
   if(/f1 cabinet 70 |b1 cabinet 50 |f2 cabinet (68|76) /.test(n+' '))return 'accent';
   return 'cabinet';
  }
