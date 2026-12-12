@@ -13,6 +13,6 @@ export function applyGeometry(THREE,RoundedBoxGeometry,root,floor){
  fixFurniture(THREE,root,floor);
  addPlanAppliances(THREE,root,floor);
  correctPlanGeometry(THREE,root,floor);
- detailFurniture(THREE,RoundedBoxGeometry,root);
+ root.userData.detailStats=detailFurniture(THREE,RoundedBoxGeometry,root);
  root.updateMatrixWorld(true);
 }
