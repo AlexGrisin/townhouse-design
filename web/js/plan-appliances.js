@@ -16,15 +16,15 @@ export function addPlanAppliances(THREE,root,floor){
  if(floor==='−1'){
   // Plan: refrigerator in lower 600 mm bay, laundry pair in upper labelled bay.
   remove('B1_cabinet_73');remove('B1_cabinet_top_74');
-  remove('B1_cabinet_83');
+  remove('B1_cabinet_83');remove('B1_cabinet_top_84');
   const r=unit('V19 basement refrigerator',1.421,5.9802,0,Math.PI);
   box(r,'body',0,.95,-.30,.60,1.90,.56,metal);fridge(r,.60,1.90);
-  // Existing laundry bay spans x=3.225..3.732 (507 mm vs plan 630 mm).
-  // Preserve its footprint for now; use a compact visual facade until bay geometry is corrected.
+  // Plan specifies 630 mm bay. Nominal 590 mm appliance width; 20 mm side clearance.
+  // Position derived from left edge of former cabinet; adjacent wall fit remains to verify.
   remove('B1_cabinet_37');remove('B1_cabinet_top_38');
-  const l=unit('V19 laundry stack',3.4785,.929,0,0);
-  box(l,'body',0,.88,-.30,.507,1.76,.58,white);
-  const stack=new THREE.Group();stack.name='V19 laundry appliance fronts';stack.scale.x=.507/.59;l.add(stack);
+  const l=unit('V19 laundry stack',3.54,.934,0,0);
+  box(l,'body',0,.88,-.30,.59,1.76,.58,white);
+  const stack=new THREE.Group();stack.name='V19 laundry appliance fronts';l.add(stack);
   laundry(stack,.44,'washer');laundry(stack,1.32,'dryer');
  }
  if(floor==='1'){
