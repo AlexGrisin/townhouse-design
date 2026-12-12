@@ -1,4 +1,4 @@
-import {themes,hasTheme,themeValue} from './interior-themes.js?v=28';
+import {themes,hasTheme,themeValue} from './interior-themes.js?v=29';
 import {describe,partLabel} from './object-catalog.js?v=28';
 // Material editor: per-floor, per-mesh and per-material-slot overrides.
 export function createMaterialEditor(THREE, canvas, camera, getRoot, getFloor, realism, navigation) {
