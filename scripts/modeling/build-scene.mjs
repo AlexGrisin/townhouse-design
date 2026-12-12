@@ -134,5 +134,29 @@ try{
  if(!(await page.evaluate(()=>window.townhouseAudit().objects)).some(o=>/^V29[ _]descent[ _]F1/.test(o.name)&&o.visible))throw Error('Upper descent missing');
  await capture('stairs-down-2.png');
  await capture('theme-moody.png');
- console.log('Canonical GLBs, V26 editor and V27 whole-home theme checks completed');
+ // V30–V32: material pack availability, editable texture, detail geometry and quality controls.
+ const info=await page.evaluate(()=>window.townhouseAudit());
+ if(info.textures!==25)throw Error('Expected 25 loaded PBR packs, got '+info.textures);
+ if(!info.detailStats?.rounded)throw Error('Missing furniture detail metadata');
+ if(await page.locator('#mat-texture option').count()!==27)throw Error('Expected 25 textures plus plain/original');
+ await selectWall();
+ await page.selectOption('#mat-texture','plaster-textured');
+ await page.click('#mat-apply');
+ const newStore=JSON.parse(await saved());
+ if(!Object.values(newStore.variants[newStore.active]['2']).some(v=>v.texture==='plaster-textured'))throw Error('Expanded texture was not saved');
+ await page.click('#mat-reset');
+ const exposure0=await page.evaluate(()=>window.townhouseAudit().exposure);
+ await page.locator('#exposure').evaluate(o=>{o.value='1.25';o.dispatchEvent(new Event('input',{bubbles:true}))});
+ if(await page.evaluate(()=>window.townhouseAudit().exposure)<=exposure0)throw Error('Exposure control not applied');
+ // Small software-rendered viewport to validate both optional passes without expensive full-size GPU buffers.
+ await page.setViewportSize({width:640,height:480});
+ for(const [q,mode] of [['balanced','SSAO'],['ultra','GTAO']]){
+  await page.selectOption('#quality',q);
+  if(info.aoSupported)await page.waitForFunction(m=>window.townhouseAudit()?.ao===m,mode,{timeout:20000});
+  else if(await page.evaluate(()=>window.townhouseAudit()?.ao)!=='direct')throw Error('AO fallback not direct');
+  await capture('quality-'+q+'.png');
+ }
+ await page.selectOption('#quality','performance');
+ await page.waitForFunction(()=>window.townhouseAudit()?.ao==='direct');
+ console.log('Canonical GLBs, editor, five themes, lighting and 25 PBR packs validated');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
