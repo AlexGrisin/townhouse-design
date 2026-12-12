@@ -186,5 +186,40 @@ try{
  }
  await page.selectOption('#quality','performance');
  await page.waitForFunction(()=>{const s=window.townhouseLoadState();return s.ao==='direct'&&s.lastRenderedAO==='direct'},undefined,{timeout:20000,polling:150});
- console.log('Canonical GLBs, editor, five themes, lighting and 25 PBR packs validated');
+ // V33: inspect actual light instances, not just controls. Keep full previous regression checks.
+ await page.locator('#lighting-panel > summary').click();
+ const lightAudit=()=>page.evaluate(()=>window.townhouseLightingAudit());
+ const setScenario=async id=>{await page.selectOption('#lighting-scenario',id);const a=await lightAudit();if(a.scenario!==id)throw Error('Lighting scenario not applied '+id);return a};
+ for(const [floor,baseCount,required] of [['−1',9,['Кухня','Гостиная','Столовая','Санузел','Хранение','Постирочная','Лестница']],['1',13,['Кухня','Столовая','Гостиная','Прихожая','Санузел','Лестница']],['2',9,['Главная спальня','Малая спальня','Кабинет','Санузел','Коридор','Гардеробная','Лестница']]]){
+  await page.selectOption('#floor',floor);await waitFloor(floor);
+  const a=await setScenario('evening');
+  if(a.floor!==floor||a.lights.filter(x=>!x.source.startsWith('inferred')).length!==baseCount||a.lights.some(x=>!Number.isFinite(x.intensity)||x.intensity<=0||x.position.some(v=>!Number.isFinite(v))))throw Error('Missing authored lighting '+JSON.stringify(a));
+  if(required.some(r=>!Object.hasOwn(a.rooms,r)))throw Error('Missing lighting zone '+floor+' '+JSON.stringify(a.rooms));
+  if(a.lights.filter(x=>x.shadow).length!==0)throw Error('Performance lighting must not allocate local shadows');
+  await capture('lighting-'+floor+'-evening.png');
+ }
+ const e=await setScenario('evening'),d=await setScenario('day'),n=await setScenario('night');
+ const sum=a=>a.lights.reduce((s,l)=>s+l.intensity,0);
+ if(!(sum(e)>sum(d)&&sum(e)>sum(n)&&n.temperature===2700&&d.temperature===4000))throw Error('Scenario lighting levels or temperature invalid');
+ await setScenario('morning');await setScenario('sunset');await setScenario('evening');
+ const room='Кабинет',slider=page.locator('[data-light-room="'+room+'"]');
+ await slider.evaluate(o=>{o.value='0';o.dispatchEvent(new Event('input',{bubbles:true}))});
+ const muted=await lightAudit();
+ if(muted.rooms[room]!==0||muted.lights.some(l=>l.room===room&&l.intensity!==0)||muted.lights.filter(l=>l.room!==room).some(l=>l.intensity!==e.lights.find(x=>x.source===l.source&&x.kind===l.kind&&x.room===l.room)?.intensity&&l.kind!=='stair'))throw Error('Room dimmer affects wrong lights');
+ await page.selectOption('#lighting-temperature','3500');
+ if((await lightAudit()).temperature!==3500)throw Error('Manual light temperature failed');
+ await page.selectOption('#floor','1');await waitFloor('1');
+ if(Object.hasOwn((await lightAudit()).rooms,room))throw Error('Room controls leaked across floors');
+ await page.selectOption('#floor','2');await waitFloor('2');
+ if((await lightAudit()).rooms[room]!==0)throw Error('Room dimmer did not survive floor switch');
+ const persisted=await page.evaluate(()=>JSON.parse(localStorage.getItem('townhouse-lighting-v1')));
+ if(persisted.rooms['2'][room]!==0||persisted.temperature!=='3500')throw Error('Lighting preferences not persisted');
+ await page.click('#lighting-reset');
+ if((await lightAudit()).rooms[room]!==100||(await lightAudit()).temperature!==3000)throw Error('Lighting reset failed');
+ await page.setViewportSize({width:390,height:844});
+ if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2))throw Error('Lighting panel mobile overflow');
+ await capture('lighting-mobile.png');
+ await page.locator('#lighting-panel > summary').click();
+ await setScenario('day');
+ console.log('Canonical GLBs, editor, five themes, 25 PBR packs and V33 room lighting validated');
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
