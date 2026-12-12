@@ -17,7 +17,7 @@ export function describe(name,floor,center){
  let room='Общие элементы',label=names[type]||'Деталь модели',key=m?type+'/'+id:name;
  if(/tv /.test(n)){room=floor==='2'?(n.includes('left')?'Главная спальня':'Малая спальня'):'Гостиная';label='Телевизор';key=room+'/tv'}
  else if(/door leaf/.test(n)){label='Дверь';key=name}
- else if(/stair|winder|v21 /.test(n)){label='Лестница';key='stairs'}
+ else if(/stair|winder|v21 |v29 descent/.test(n)){label='Лестница';key='stairs'}
  else if(/ceiling/.test(n)){label='Потолок';key='ceiling'}
  else if(/fixture|light/.test(n)){label='Освещение';key='lights'}
  else if(/frame|window/.test(n)){label='Окна и рамы';key='windows'}

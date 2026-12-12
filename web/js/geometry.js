@@ -1,6 +1,6 @@
 import {fixFurniture} from './furniture-fixes.js?v=25';
 import {addPlanAppliances} from './plan-appliances.js?v=25';
-import {correctPlanGeometry} from './plan-geometry.js?v=28';
+import {correctPlanGeometry} from './plan-geometry.js?v=29';
 function upgrade(THREE,RoundedBoxGeometry,root,f){
  const add=(name,x0,x1,t,b,z0,z1,mat,r=0)=>{const w=x1-x0,h=z1-z0,d=b-t;const g=r?new RoundedBoxGeometry(w,h,d,4,Math.min(r,w/2,h/2,d/2)):new THREE.BoxGeometry(w,h,d);const o=new THREE.Mesh(g,mat);o.name=name;o.position.set((x0+x1)/2,(z0+z1)/2,(t+b)/2);root.add(o);return o;};
  if(f==='1'){const old=[];root.traverse(o=>{if(o.isMesh&&/^(F1_sofa_81_|F1_sofa_83_|F1_back_82_|F1_back_84_)/.test(o.name))old.push(o)});if(old.length!==9)throw Error('Unexpected sofa count: '+old.length);const fabric=old[0].material.clone();for(const o of old)o.removeFromParent();const x=.532,y=4.063,W=3,B=y+1.7,front=B-1.07,chaise=1.077;const part=(n,l,r,t,b,z0,z1,rad=.04)=>add('V14 sofa '+n,x+l,x+r,t,b,z0,z1,fabric,rad);part('base',0,W,front,B,.055,.29);part('chaise base',0,chaise,y,front,.055,.29);part('chaise cushion',.14,chaise-.025,y+.025,B-.22,.29,.48,.055);for(let i=0;i<2;i++){let l=chaise+i*(W-chaise-.15)/2,r=chaise+(i+1)*(W-chaise-.15)/2;part('seat '+i,l+.015,r-.015,front+.03,B-.22,.29,.48,.05)}part('left arm',0,.14,front,B,.29,.64);part('right arm',W-.15,W,front,B,.29,.64);part('continuous back',0,W,B-.20,B,.27,.86,.045);for(let i=0;i<3;i++){let l=.16+i*(W-.32)/3,r=.16+(i+1)*(W-.32)/3;part('back cushion '+i,l+.012,r-.012,B-.31,B-.13,.47,.83,.055)}}

@@ -25,12 +25,12 @@ export function correctPlanGeometry(THREE,root,floor){
   // The missing upper run remains an explicit audit issue.
   for(const o of meshes(/^B1_cabinet_(50|top_51)_detail\d+$/))o.position.y+=.20;
  }
- if(floor==='1'){
-  const old=meshes(/^F1_(stair|winder)_\d+$/);if(old.length!==15)throw Error('Unexpected F1 stair count '+old.length);
-  const m=old[0].material;old.forEach(o=>o.removeFromParent());
-  const x=.3096,z=.2838,L=1.16,C=1.75,R=1.07,D=1.19,rx=x+L+C,join=z+D,far=join+.79;
+ // V29 stair preview: shared U-plan, lower left approach and upper right landing.
+ // Heights 3.30 / 2.95 m are inferred from ceiling heights + 150 mm slab.
+ // The basement continuation beyond the drawn steps remains an inferred preview.
+ const x=.3096,z=.2838,L=1.16,C=1.75,R=1.07,D=1.19,rx=x+L+C,join=z+D,far=join+.79;
+ function flightPolys(){
   const polys=[];
-  // Red plan arrow travels from right flight through the turn to left flight.
   for(let i=0;i<3;i++)polys.push(rect(rx,rx+R,far-(i+1)*.79/3,far-i*.79/3));
   const p=[rx,join],e=[[rx+R,join],[rx+R,z+D/2],[rx+R,z],[rx+R*.42,z],[rx,z]];
   polys.push([p,e[0],e[1]],[p,e[1],e[2],e[3]],[p,e[3],e[4]]);
@@ -38,7 +38,51 @@ export function correctPlanGeometry(THREE,root,floor){
   const q=[x+L,join],a=[[x+L,z],[x+L*.5,z],[x,z],[x,z+D/2],[x,join]];
   polys.push([q,a[0],a[1]],[q,a[1],a[2],a[3]],[q,a[3],a[4]]);
   for(let i=0;i<3;i++)polys.push(rect(x,x+L,join+i*.88/3,join+(i+1)*.88/3));
-  polys.forEach((p,i)=>tread('V21 F1 '+(i+1)+(i>=3&&i<=11?' turn':' stair'),p,2.95*(i+1)/15,m));
+  return polys.reverse();
+ }
+ function solid(n,poly,holes,base,thickness,m){
+  const shape=new THREE.Shape();poly.forEach(([a,b],i)=>i?shape.lineTo(a,-b):shape.moveTo(a,-b));shape.closePath();
+  for(const h of holes){const path=new THREE.Path();h.forEach(([a,b],i)=>i?path.lineTo(a,-b):path.moveTo(a,-b));path.closePath();shape.holes.push(path)}
+  const g=new THREE.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false});g.rotateX(-Math.PI/2);
+  const o=new THREE.Mesh(g,m);o.name=n;o.position.y=base;root.add(o);return o;
+ }
+ function flight(n,rise,offset,m){
+  const polys=flightPolys(),step=rise/(polys.length+1);
+  polys.forEach((poly,i)=>solid(n+(i+1),poly,[],offset+step*i,step,m));
+ }
+ function basementDescent(m){
+  // Match all nine measured lower treads to V21; only upper continuation is provisional.
+  const turn=1.0114,run=1.878;
+  const polys=[];
+  for(let i=0;i<6;i++){const end=z+turn+run-i*run/6;polys.push(rect(x,x+1.30,end-run/6,end))}
+  const p=[x+1.22,z+turn],edge=[[x,z+turn],[x,z+.65*turn],[x+.50,z],[x+1.22,z]];
+  polys.push([p,edge[0],edge[1]],[p,edge[1],[x,z],edge[2]],[p,edge[2],edge[3]]);
+  polys.forEach((poly,i)=>solid('V29 descent B1 '+(i+1),poly,[],-3.30+.2*i,.2,m));
+  const remaining=[];
+  for(let i=0;i<3;i++)remaining.push(rect(x+1.22+(rx-x-1.22)*i/3,x+1.22+(rx-x-1.22)*(i+1)/3,z,join));
+  const q=[rx,join];remaining.push([q,[rx,z],[rx+R,z],[rx+R,z+D/2]],[q,[rx+R,z+D/2],[rx+R,join]]);
+  for(let i=0;i<3;i++)remaining.push(rect(rx,rx+R,join+i*.79/3,join+(i+1)*.79/3));
+  const step=(3.30-1.8)/(remaining.length+1);
+  remaining.forEach((poly,i)=>solid('V29 descent B1 '+(i+10),poly,[],-1.5+step*i,step,m));
+ }
+ if(floor==='1'||floor==='2'){
+  const slab=meshes(new RegExp('^F'+floor+'_slab_0$'))[0];if(!slab)throw Error('Missing stair slab '+floor);
+  const outer=floor==='1'?[[0,0],[10.93611,0],[10.93611,4.15572],[9.72608,4.15572],[9.72608,6.13481],[10.93611,6.13481],[10.93611,6.43467],[0,6.43467]]:
+    [[0,0],[10.922,0],[10.922,6.46994],[-1.19592,6.46994],[-1.19592,2.34597],[0,2.34597],[.30339,1.47461]];
+  const l=floor==='1'?x:.305,top=floor==='1'?z:.29986,right=floor==='1'?rx+R:4.28978,corner=floor==='1'?rx:3.2187,bend=floor==='1'?join:1.47461;
+  const hole=[[l,top],[right,top],[right,far],[corner,far],[corner,bend],[l,bend]];
+  const material=slab.material;slab.removeFromParent();solid(slab.name,outer,[hole],-.15,.15,material);
+  if(floor==='1'){
+   const old=meshes(/^F1_(stair|winder)_\d+$/);if(old.length!==15)throw Error('Unexpected F1 stair count '+old.length);
+   const m=old[0].material;old.forEach(o=>o.removeFromParent());
+   flight('V21 F1 ',2.95,0,m);
+   basementDescent(m);
+  }else{
+   const old=meshes(/^F2_stair_guard_44$/);if(old.length!==1)throw Error('Missing upper stair guard');
+   const b=bounds(old),m=old[0].material;old[0].removeFromParent();
+   box('F2_stair_guard_44',b.min.x,3.17,b.min.y,b.max.y,b.min.z,b.max.z,m);
+   flight('V29 descent F1 ',2.95,-2.95,oak);
+  }
  }
  // Closed leaves only for rectangular, unambiguous openings. Existing headers retained.
  const pre={'−1':'B1','1':'F1','2':'F2'}[floor];

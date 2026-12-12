@@ -35,6 +35,20 @@ window.buildFloor=async(floor,file)=>{
   assert(mirror.min[2]>=4.509&&mirror.max[2]<=4.523,'Dressing mirror must be outside partition');
   assert(!objects.some(o=>/^F2_cabinet_(72|top_73)_detail/.test(o.name)),'Old misplaced corridor furniture remains');
  }
+ if(floor==='1'||floor==='2'){
+  const prefix=floor==='1'?'V29 descent B1 ':'V29 descent F1 ';
+  const steps=objects.filter(o=>o.name.startsWith(prefix)).sort((a,b)=>Number(a.name.split(' ').at(-1))-Number(b.name.split(' ').at(-1)));
+  const rise=floor==='1'?3.30:2.95;
+  assert(steps.length===(floor==='1'?17:15),'Missing descent treads');
+  assert(steps.every((o,i)=>o.max[1]<-.1&&(!i||o.max[1]>steps[i-1].max[1])),'Descent tread levels invalid');
+  assert(Math.abs(steps[0].min[1]+rise)<.002&&steps.at(-1).max[1]>-.25,'Descent does not meet inferred levels');
+  const slab=scene.getObjectByName('F'+floor+'_slab_0');
+  assert(!!slab,'Missing slab');scene.updateMatrixWorld(true);
+  const probe=(x,z)=>new THREE.Raycaster(new THREE.Vector3(x,1,z),new THREE.Vector3(0,-1,0)).intersectObject(slab,false).length;
+  assert(!probe(2,.8)&&!probe(3.8,1.9),'Slab covers stairwell');
+  assert(probe(3.8,2.5)>0&&probe(5,3)>0,'Stair landing or adjacent floor missing');
+  if(floor==='2'){const guard=objects.find(o=>o.name==='F2_stair_guard_44');assert(guard&&guard.max[0]<=3.171,'Guard obstructs right approach')}
+ }
  assert(count(/^V23 door_leaf/)>=2,'Missing door leaves');
  const buffer=await new GLTFExporter().parseAsync(scene,{binary:true,onlyVisible:false});
  const reload=await loader.parseAsync(buffer,'');
