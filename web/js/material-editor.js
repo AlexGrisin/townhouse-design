@@ -1,4 +1,5 @@
-import {themes,hasTheme,themeValue} from './interior-themes.js?v=29';
+import {materials,materialIds,materialFamily} from './material-library.js?v=32';
+import {themes,hasTheme,themeValue} from './interior-themes.js?v=32';
 import {describe,partLabel} from './object-catalog.js?v=29';
 // Material editor: per-floor, per-mesh and per-material-slot overrides.
 export function createMaterialEditor(THREE, canvas, camera, getRoot, getFloor, realism, navigation) {
@@ -12,7 +13,7 @@ export function createMaterialEditor(THREE, canvas, camera, getRoot, getFloor, r
  const slotKey=(o,i)=>o.userData.editorKey+':'+i;
  const slots=o=>Array.isArray(o.material)?o.material:[o.material];
  const effective=(o,i)=>entries()[slotKey(o,i)]??themeValue(data.themes[data.active],o,slots(o)[i],floor);
- function texture(kind,scale){
+ function texture(kind,scale){kind=materialFamily(kind);
   const k=kind+':'+scale;if(generated.has(k))return generated.get(k);
   const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');let seed=719;const rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
   x.fillStyle='#dedede';x.fillRect(0,0,256,256);
@@ -58,12 +59,14 @@ export function createMaterialEditor(THREE, canvas, camera, getRoot, getFloor, r
  $('mat-variant').onchange=()=>{discard();data.active=$('mat-variant').value;undo=[];redo=[];refreshVariants();if(floor)applyAll();sync();save()};
  $('mat-new').onclick=()=>{discard();const n=prompt('Название нового варианта');if(!n?.trim()||Object.hasOwn(data.variants,n.trim())||['__proto__','constructor','prototype'].includes(n.trim()))return;data.variants[n.trim()]=JSON.parse(JSON.stringify(data.variants[data.active]));if(data.themes[data.active])data.themes[n.trim()]=data.themes[data.active];data.active=n.trim();undo=[];redo=[];history();refreshVariants();save()};
  $('mat-export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='townhouse-materials.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
- $('mat-import').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const d=JSON.parse(await f.text());if(d.version!==1||!d.variants||typeof d.variants!=='object'||!Object.hasOwn(d.variants,d.active))throw Error('Неверный формат');for(const floors of Object.values(d.variants)){if(!floors||typeof floors!=='object')throw Error('Неверный вариант');for(const changes of Object.values(floors)){if(!changes||typeof changes!=='object')throw Error('Неверный этаж');for(const v of Object.values(changes)){if(!v||!/^#[0-9a-f]{6}$/i.test(v.color)||!['original','plain','wood','stone','fabric','tile','plaster'].includes(v.texture)||!['original','matte','satin','gloss'].includes(v.finish)||!Number.isFinite(v.scale)||v.scale<1||v.scale>8)throw Error('Неверный материал')}}}if(d.themes!==undefined&&(typeof d.themes!=='object'||d.themes===null||Array.isArray(d.themes)||Object.entries(d.themes).some(([n,id])=>!Object.hasOwn(d.variants,n)||!hasTheme(id))))throw Error('Неизвестная тема оформления');discard();data=d;normalizeThemes(data);undo=[];redo=[];refreshVariants();if(floor)applyAll();sync();save()}catch(err){$('mat-message').textContent=err.message}finally{e.target.value=''}};
+ $('mat-import').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;const d=JSON.parse(await f.text());if(d.version!==1||!d.variants||typeof d.variants!=='object'||!Object.hasOwn(d.variants,d.active))throw Error('Неверный формат');for(const floors of Object.values(d.variants)){if(!floors||typeof floors!=='object')throw Error('Неверный вариант');for(const changes of Object.values(floors)){if(!changes||typeof changes!=='object')throw Error('Неверный этаж');for(const v of Object.values(changes)){if(!v||!/^#[0-9a-f]{6}$/i.test(v.color)||!['original','plain',...materialIds].includes(v.texture)||!['original','matte','satin','gloss'].includes(v.finish)||!Number.isFinite(v.scale)||v.scale<1||v.scale>8)throw Error('Неверный материал')}}}if(d.themes!==undefined&&(typeof d.themes!=='object'||d.themes===null||Array.isArray(d.themes)||Object.entries(d.themes).some(([n,id])=>!Object.hasOwn(d.variants,n)||!hasTheme(id))))throw Error('Неизвестная тема оформления');discard();data=d;normalizeThemes(data);undo=[];redo=[];refreshVariants();if(floor)applyAll();sync();save()}catch(err){$('mat-message').textContent=err.message}finally{e.target.value=''}};
  function activateVariant(name){discard();data.active=name;undo=[];redo=[];refreshVariants();if(floor)applyAll();sync();save()}
  function activateTheme(id){if(!hasTheme(id))return;const label=themes[id].name;let name=Object.keys(data.variants).find(n=>data.themes[n]===id&&n===label)||Object.keys(data.variants).find(n=>data.themes[n]===id);
   if(!name){name=label;let i=2;while(Object.hasOwn(data.variants,name))name=label+' ('+(i++)+')';data.variants[name]={};data.themes[name]=id}
   activateVariant(name);
  }
+ const textureSelect=$('mat-texture');
+ for(const m of materials){if(![...textureSelect.options].some(o=>o.value===m.id))textureSelect.append(new Option(m.label,m.id))}
  const themeList=$('theme-list');
  for(const [id,t] of Object.entries(themes)){const b=document.createElement('button');b.type='button';b.className='theme-card';b.dataset.theme=id;b.setAttribute('aria-pressed','false');const title=document.createElement('strong');title.textContent=t.name;const desc=document.createElement('small');desc.textContent=t.description;const palette=document.createElement('span');palette.className='theme-palette';for(const c of t.palette){const sw=document.createElement('span');sw.style.background=c;sw.title=c;palette.append(sw)}b.append(title,desc,palette);b.onclick=()=>activateTheme(id);themeList.append(b)}
  $('theme-default').onclick=()=>{if(!Object.hasOwn(data.variants,'Default'))data.variants.Default={};activateVariant('Default')};

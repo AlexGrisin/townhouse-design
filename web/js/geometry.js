@@ -1,3 +1,4 @@
+import {detailFurniture} from './furniture-detail.js?v=32.1';
 import {fixFurniture} from './furniture-fixes.js?v=25';
 import {addPlanAppliances} from './plan-appliances.js?v=25';
 import {correctPlanGeometry} from './plan-geometry.js?v=29';
@@ -12,5 +13,6 @@ export function applyGeometry(THREE,RoundedBoxGeometry,root,floor){
  fixFurniture(THREE,root,floor);
  addPlanAppliances(THREE,root,floor);
  correctPlanGeometry(THREE,root,floor);
+ root.userData.detailStats=detailFurniture(THREE,RoundedBoxGeometry,root);
  root.updateMatrixWorld(true);
 }

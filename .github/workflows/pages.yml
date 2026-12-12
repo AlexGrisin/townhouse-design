@@ -35,14 +35,19 @@ jobs:
         id: pbr-cache
         with:
           path: web/textures/pbr
-          key: pbr-v1-${{ hashFiles('scripts/modeling/fetch_pbr.py') }}
+          key: pbr-v1-${{ hashFiles('scripts/modeling/fetch_pbr.py', 'web/js/material-library.js') }}
       - name: Prepare CC0 PBR textures and HDRI
         if: steps.pbr-cache.outputs.cache-hit != 'true'
-        run: python3 scripts/modeling/fetch_pbr.py
+        run: |
+          python3 -m venv /tmp/townhouse-pbr-venv
+          /tmp/townhouse-pbr-venv/bin/pip install pillow==11.3.0
+          /tmp/townhouse-pbr-venv/bin/python scripts/modeling/fetch_pbr.py
       - name: Validate realism assets
         run: |
           test -s web/textures/pbr/day.hdr
-          for kind in wood floor fabric tile stone plaster; do
+          test -s web/textures/pbr/manifest.json
+          python3 -c 'import json; assert len(json.load(open("web/textures/pbr/manifest.json"))) == 25'
+          for kind in $(python3 -c 'import json; print(" ".join(x["id"] for x in json.load(open("web/textures/pbr/manifest.json"))))'); do
             for map in color normal roughness; do
               test -s "web/textures/pbr/$kind/$map.jpg" || exit 1
             done
@@ -61,7 +66,7 @@ jobs:
         id: geometry-cache
         with:
           path: web/models/v25
-          key: glb-v25-three169-playwright1561-${{ hashFiles('web/models/floor-minus1.glb', 'web/models/floor-1.glb', 'web/models/floor-2.glb', 'web/js/geometry.js', 'web/js/furniture-fixes.js', 'web/js/plan-appliances.js', 'web/js/plan-geometry.js', 'scripts/modeling/geometry-build.mjs') }}
+          key: glb-v25-three169-playwright1561-${{ hashFiles('web/models/floor-minus1.glb', 'web/models/floor-1.glb', 'web/models/floor-2.glb', 'web/js/geometry.js', 'web/js/furniture-fixes.js', 'web/js/plan-appliances.js', 'web/js/plan-geometry.js', 'web/js/furniture-detail.js', 'scripts/modeling/geometry-build.mjs') }}
       - name: Validate all three floors and editor
         env:
           CACHE_HIT: ${{ steps.geometry-cache.outputs.cache-hit }}

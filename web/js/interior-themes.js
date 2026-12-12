@@ -17,6 +17,15 @@ export const themes={
  moody:{name:'Moody Modern · тёмные стены',description:'Глубокий серо-оливковый, тёплый орех, светлый дуб и кремовый текстиль. Камень и коньячные акценты.',palette:['#414940','#886344','#c5a47b','#e2d9c8','#ad7653'],roles:{
  wall:finish('#414940','plaster','original',2),ceiling:finish('#eeeae0'),floor:floor('#c5a47b'),cabinet:wood('#886344'),accent:finish('#303b36','plain','satin'),counter:stone('#ded7c9'),seat:fabric('#ad7653'),sofa:fabric('#e2d9c8'),curtain:fabric('#d3c8b5'),rug:fabric('#b9ab95'),bedding:fabric('#eae1d3'),door:wood('#886344'),stair:wood('#886344'),decor:finish('#ad7653','plain','satin')}}
 };
+// Upgrade theme texture sources without changing the authored palette or saved overrides.
+const textureChoices={
+ japandi:{wall:'plaster-fine',floor:'floor-light',cabinet:'wood-warm',counter:'travertine-light',sofa:'fabric-woven',seat:'fabric-soft',curtain:'fabric-white',bedding:'fabric-white',door:'wood-warm',stair:'wood-warm'},
+ warm:{wall:'plaster-fine',floor:'floor-classic',cabinet:'wood-walnut',counter:'travertine-cream',sofa:'fabric-soft',seat:'leather-brown',curtain:'fabric-woven',bedding:'fabric-white',door:'wood-walnut',stair:'wood-walnut'},
+ contrast:{wall:'plaster-fine',floor:'floor-modern',cabinet:'wood-dark',counter:'travertine-gray',sofa:'fabric-woven',seat:'fabric-soft',curtain:'fabric-white',door:'wood-dark',stair:'wood-dark'},
+ iberian:{wall:'plaster-textured',floor:'tile-74',upperFloor:'floor-light',cabinet:'wood-warm',counter:'travertine-light',sofa:'fabric-soft',seat:'fabric-woven',curtain:'fabric-white',door:'wood-warm',stair:'wood-warm'},
+ moody:{wall:'plaster-fine',floor:'floor-light',cabinet:'wood-walnut',counter:'travertine-cream',sofa:'fabric-soft',seat:'leather-brown',curtain:'fabric-woven',bedding:'fabric-white',door:'wood-walnut',stair:'wood-walnut'}
+};
+for(const [id,roles] of Object.entries(textureChoices))for(const [role,texture] of Object.entries(roles))if(themes[id].roles[role])themes[id].roles[role].texture=texture;
 export function hasTheme(id){return typeof id==='string'&&Object.hasOwn(themes,id)}
 export function surfaceRole(name,material,floor){
  const n=name.toLowerCase().replace(/_/g,' '),m=(material.name||'').toLowerCase();
